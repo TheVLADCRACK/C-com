@@ -97,8 +97,8 @@ export function BuyBox({ p, cities, shipNote }: { p: Product; cities: City[]; sh
       <Offers p={p} onQty={(s, n) => { setSku(s); setQty(Math.min(n, MAX_QTY)); }} />
       {out && <StockAlert key={sku} sku={sku} />}
       <div className="sf-ctas" ref={ctas}>
-        {cart && <button className="sf-btn gold lg block" disabled={out} onClick={addIt}><Icon name="cart" size={18} /> {t("Ajouter au panier")}</button>}
         {direct && <button className="sf-btn primary lg block" disabled={out} onClick={buyNow}>{buyLabel} <Icon name="arrowRight" size={16} /></button>}
+        {cart && <button className={`sf-btn ${direct ? "outline" : "gold"} lg block`} disabled={out} onClick={addIt}><Icon name="cart" size={18} /> {t("Ajouter au panier")}</button>}
         {whatsapp && !out && <button className="sf-btn outline lg block" onClick={askWa}><Icon name="whatsapp" size={18} /> {t("Commander sur WhatsApp")}</button>}
         {shipNote && <p className="sf-ship">{shipNote}</p>}
       </div>

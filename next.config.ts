@@ -16,7 +16,8 @@ const config: NextConfig = {
   // Bibliothèque de sections lue sur le disque au rendu : à embarquer dans la fonction.
   outputFileTracingIncludes: { "/**": ["./src/tabula/library.json"] },
   // Images envoyées depuis l'admin (10 Mo maximum, vérifiées côté serveur).
-  experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  // Une page déjà vue se rouvre sans attendre pendant 30 s ; une action ou une nouvelle alerte la rafraîchit aussitôt.
+  experimental: { serverActions: { bodySizeLimit: "11mb" }, staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       { source: "/:path*", headers: security },

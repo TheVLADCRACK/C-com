@@ -241,7 +241,7 @@
 .sf-why { padding: 36px 0 20px; text-align: center; }
 .sf-why h2, .sf-block h2 { font-family: var(--font-sans), sans-serif; font-weight: 800; font-size: clamp(22px, 2.6vw, 30px); letter-spacing: -0.01em; text-transform: uppercase; }
 .sf-why .items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; text-align: left; }
-.sf-why .item { display: flex; gap: 14px; align-items: flex-start; }
+.sf-why .item { display: flex; gap: 14px; align-items: center; }
 .sf-why .item i { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--glass-strong); box-shadow: var(--glass-shadow); color: var(--accent-deep); font-style: normal; }
 .sf-why .item b { display: block; font-size: 16px; margin-bottom: 2px; }
 .sf-block { padding: 26px 0; }
@@ -425,7 +425,7 @@
 /* « Comme les sections » : panier, commande, fiches et cartes prennent la charte Tabula */
 .sf[data-look="tabula"] { --radius: var(--tb-r-lg); --glass: var(--tb-card); --glass-strong: var(--tb-card); --glass-line: var(--tb-line); --glass-shadow: none; --tile: var(--tb-surface); --line: var(--tb-line); --heading: var(--tb-font-heading); }
 .sf[data-look="tabula"]::before { background: var(--bg); }
-.sf[data-look="tabula"] :is(.sf-h, .sf-t, .sf-why h2, .sf-block h2, .sf-buy h1) { font-family: var(--tb-font-heading); font-weight: var(--tb-h-weight); letter-spacing: var(--tb-h-ls-l); text-transform: var(--tb-h-case); line-height: var(--tb-h-lh-l); }
+.sf[data-look="tabula"] :is(.sf-h, .sf-t, .sf-why h2, .sf-block h2, .sf-prose h2, .sf-post h3, .sf-buy h1) { font-family: var(--tb-font-heading); font-weight: var(--tb-h-weight); letter-spacing: var(--tb-h-ls-l); text-transform: var(--tb-h-case); line-height: var(--tb-h-lh-l); }
 .sf[data-look="tabula"] :is(.sf-logo) { font-family: var(--tb-font-heading); font-weight: var(--tb-h-weight-s); font-size: 19px; }
 .sf[data-look="tabula"] .sf-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sf[data-look="tabula"] :is(.sf-btn, .sf-input, .sf-qty, .sf-field .sf-input, .sf-field select, .sf-field textarea, .sf-variants button, .sf-shopbar form, .sf-band form, .sf-arrows button) { border-radius: var(--tb-r-btn); }

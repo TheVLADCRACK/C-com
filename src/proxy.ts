@@ -3,7 +3,7 @@ import { storeKey } from "@/lib/site";
 import { neonAuth } from "@/server/auth";
 
 // Fichiers de l'application installable de l'outil : publics (le navigateur les charge sans session), absents des boutiques.
-const PWA = /^\/(manifest\.webmanifest|sw\.js|offline\.html|icons\/.+)$/;
+const PWA = /^\/(manifest\.webmanifest|sw\.js|offline\.html|icons\/.+|sounds\/.+)$/;
 
 let authMw: ((req: NextRequest) => Promise<NextResponse>) | undefined;
 const auth = () => (authMw ??= neonAuth().middleware({ loginUrl: "/connexion", publicRoutes: ["/inscription", "/s"] }));

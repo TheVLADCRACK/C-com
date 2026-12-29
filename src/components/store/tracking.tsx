@@ -131,7 +131,7 @@ export function Tracking({ ids }: { ids: Ids }) {
   if (!any || consent) return null;
   const choose = (v: "yes" | "no") => { try { localStorage.setItem(CONSENT, v); } catch {} setConsent(v); };
   return (
-    <div role="dialog" aria-label={t("Mesure d'audience")} className="sf-glass" style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 380, borderRadius: 18, padding: 16, display: "grid", gap: 12, fontSize: 13.5 }}>
+    <div role="dialog" aria-label={t("Mesure d'audience")} className="sf-glass" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 380, borderRadius: 18, padding: 16, display: "grid", gap: 12, fontSize: 13.5 }}>
       <p>{t("Nous utilisons des outils de mesure (Meta, TikTok, Google) pour améliorer nos publicités. Aucune donnée de commande nominative ne leur est transmise.")}</p>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="sf-btn primary sm" onClick={() => choose("yes")}>{t("Accepter")}</button>

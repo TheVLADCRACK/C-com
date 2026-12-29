@@ -11,8 +11,9 @@ const serif = localFont({
   ],
   variable: "--font-serif",
   display: "swap",
+  preload: false, // chargée seulement par les pages qui l'affichent
 });
-const mono = localFont({ src: "./fonts/GeistMono.woff2", weight: "400 500", variable: "--font-mono", display: "swap" });
+const mono = localFont({ src: "./fonts/GeistMono.woff2", weight: "400 500", variable: "--font-mono", display: "swap", preload: false });
 
 export const metadata: Metadata = { title: "C-com" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f6f3f5" };

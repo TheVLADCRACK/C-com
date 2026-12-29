@@ -196,7 +196,7 @@ export const EN: Dict = {
   "Photos du produit": "Product photos",
   "Plus que {0} en stock": "Only {0} left",
   "Point de repère": "Landmark",
-  "Pourquoi {0} ?": "Why {0}?",
+  "Pourquoi le choisir ?": "Why choose it?",
   "Nom d'un produit, marque…": "Product name, brand…",
   "Prix croissant": "Price: low to high",
   "Prix décroissant": "Price: high to low",

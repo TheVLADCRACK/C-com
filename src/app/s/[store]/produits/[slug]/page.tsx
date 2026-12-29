@@ -84,7 +84,7 @@ export default async function ProductPage({ params, searchParams }: P) {
       case "benefits":
         return benefits?.type === "benefits" ? (
           <section className="sf-why">
-            <h2>{t("Pourquoi {0} ?", title!)}</h2>
+            <h2>{t("Pourquoi le choisir ?")}</h2>
             <div className="items">{benefits.items.slice(0, 6).map((b, i) => <div className="item" key={b}><i><Icon name={WHY_ICONS[i % WHY_ICONS.length]!} size={20} /></i><span>{b}</span></div>)}</div>
           </section>
         ) : null;

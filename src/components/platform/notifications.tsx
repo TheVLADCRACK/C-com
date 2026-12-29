@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { cashSound } from "@/lib/cash";
 import { markNotificationsRead, type Note, pollNotifications, pushKey, removePush, savePush } from "@/server/actions/notifications";
 
 const KIND: Record<Note["kind"], { label: string; icon: IconName }> = {
@@ -16,18 +16,47 @@ const KIND: Record<Note["kind"], { label: string; icon: IconName }> = {
 const SOUND_KEY = "nx:sound";
 const EVERY = 20_000;
 
-let audio: AudioContext | undefined;
-function play() {
+const SOUND = "/sounds/notification-commande.mp3";
+const RUNG_KEY = "nx:rung";
+
+let audio: AudioContext | undefined, sample: Promise<AudioBuffer> | undefined;
+/** Prépare le son, à appeler pendant un geste : les navigateurs refusent le son avant, et le coupent après une mise en veille. */
+function prepare() {
+  audio ??= new AudioContext();
+  if (audio.state !== "running") void audio.resume();
+  const ctx = audio;
+  sample ??= fetch(SOUND).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+  sample.catch(() => { sample = undefined; }); // réseau coupé : nouvel essai la fois suivante
+  return { ctx, sample };
+}
+/** Joue le son de C-com. Faux si le navigateur ne le permet pas à cet instant. */
+async function play(): Promise<boolean> {
   try {
-    audio ??= new AudioContext();
-    cashSound(audio, audio.currentTime + 0.02);
-  } catch { /* son indisponible */ }
+    const { ctx, sample: ready } = prepare(), buffer = await ready;
+    if (ctx.state !== "running") return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start();
+    return true;
+  } catch { return false; } // son indisponible
+}
+const soundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch { return true; } };
+/** Une alerte ne sonne qu'une fois sur l'appareil, même avec plusieurs onglets ouverts. */
+async function ring(id: number): Promise<boolean> {
+  if (!soundOn()) return true; // coupé par l'utilisateur : le téléphone se tait aussi
+  if (audio?.state !== "running") { try { prepare(); } catch { /* son indisponible */ } return false; } // onglet muet : un autre onglet ou le téléphone sonnera
+  try {
+    if (Number(localStorage.getItem(RUNG_KEY)) >= id) return true;
+    localStorage.setItem(RUNG_KEY, String(id));
+  } catch { /* stockage indisponible */ }
+  return play();
 }
 
 async function systemAlert(n: Note, silent: boolean) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" || document.visibilityState === "visible") return;
   const reg = await navigator.serviceWorker?.getRegistration();
-  const opts = { body: n.body, tag: `nx-${n.id}`, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link: n.link }, silent }; // le son de caisse remplace celui du système
+  const opts = { body: n.body, tag: `nx-${n.id}`, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link: n.link }, silent }; // le son de C-com remplace celui du système
   if (reg) await reg.showNotification(n.title, opts);
   else new Notification(n.title, opts);
 }
@@ -37,7 +66,7 @@ const ago = (iso: string) => {
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(iso).toLocaleDateString("fr-FR");
 };
 
-/** Cloche de l'outil : sonde le serveur toutes les 20 s, joue le son de caisse et prévient aussi quand l'application est en arrière-plan. */
+/** Cloche de l'outil : sonde le serveur toutes les 20 s, joue le son de C-com et prévient aussi quand l'application est en arrière-plan. */
 export function NotificationBell() {
   const [items, setItems] = useState<Note[]>([]);
   const [lastRead, setLastRead] = useState(0);
@@ -45,10 +74,11 @@ export function NotificationBell() {
   const [sound, setSound] = useState(true);
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
   const top = useRef(0);
+  const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try { setSound(localStorage.getItem(SOUND_KEY) !== "off"); } catch { /* stockage indisponible */ }
+    setSound(soundOn());
     setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     let alive = true;
     let first = true;
@@ -60,20 +90,25 @@ export function NotificationBell() {
       top.current = Math.max(top.current, r.items[0]!.id);
       setItems((old) => [...r.items, ...old].slice(0, 50));
       if (first) { first = false; return; } // au chargement : pas de son pour l'historique
-      let on = true;
-      try { on = localStorage.getItem(SOUND_KEY) !== "off"; } catch { /* défaut : son actif */ }
-      if (on) play(); // une seule fois, même pour plusieurs alertes
-      r.items.slice(0, 3).forEach((n) => void systemAlert(n, on));
+      router.refresh(); // commandes et compteurs à jour sans recharger
+      const quiet = await ring(r.items[0]!.id); // une seule fois, même pour plusieurs alertes
+      r.items.slice(0, 3).forEach((n) => void systemAlert(n, quiet));
     };
     void tick();
     const timer = setInterval(tick, EVERY);
     const wake = () => { if (document.visibilityState === "visible") void tick(); };
     document.addEventListener("visibilitychange", wake);
-    // Les navigateurs n'autorisent le son qu'après un geste : on prépare l'audio au premier toucher.
-    const unlock = () => { try { audio ??= new AudioContext(); void audio.resume(); } catch { /* ignore */ } };
-    window.addEventListener("pointerdown", unlock, { once: true });
-    return () => { alive = false; clearInterval(timer); document.removeEventListener("visibilitychange", wake); window.removeEventListener("pointerdown", unlock); };
-  }, []);
+    const unlock = () => { try { prepare(); } catch { /* son indisponible */ } };
+    window.addEventListener("pointerdown", unlock);
+    // Alerte reçue par le service worker : le son part tout de suite, sans attendre le prochain sondage.
+    const pushed = async (e: MessageEvent) => {
+      if (e.data?.type !== "ccom-note") return;
+      if (await ring(Number(e.data.id))) e.ports[0]?.postMessage(1);
+      void tick();
+    };
+    navigator.serviceWorker?.addEventListener("message", pushed);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener("visibilitychange", wake); window.removeEventListener("pointerdown", unlock); navigator.serviceWorker?.removeEventListener("message", pushed); };
+  }, [router]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,7 +129,7 @@ export function NotificationBell() {
     const next = !sound;
     setSound(next);
     try { localStorage.setItem(SOUND_KEY, next ? "on" : "off"); } catch { /* ignore */ }
-    if (next) play();
+    if (next) void play();
   };
   const [device, setDevice] = useState<"off" | "on" | "busy" | "install" | "none">("none"), [pushErr, setPushErr] = useState("");
   useEffect(() => {

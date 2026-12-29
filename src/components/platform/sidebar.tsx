@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/icons";
 import type { Area } from "@/lib/access";
 import { signOutAction } from "@/server/auth-actions";
+import { InstallButton } from "./install";
 
 type StoreLite = { slug: string; name: string; logo: string; status: string; areas: Area[] };
 type Item = { href: string; label: string; icon: IconName; area?: Area; count?: number; exact?: boolean; main?: boolean };
@@ -121,7 +122,7 @@ export function Sidebar({ stores, pending, unread = {}, errors, access, user }: 
         </div>
       </details>
       {menu}
-      {me}
+      <div className="nx-foot"><InstallButton />{me}</div>
       <nav className="nx-bottom" aria-label="Raccourcis">
         {tabs.map((i) => (
           <Link key={i.href} href={i.href || "/"} aria-current={isActive(i) ? "page" : undefined}>
@@ -132,7 +133,7 @@ export function Sidebar({ stores, pending, unread = {}, errors, access, user }: 
         <button type="button" popoverTarget="nx-menu" aria-current={!tabs.some(isActive) || undefined}><span className="ic"><Icon name="menu" size={19} /></span>Menu</button>
       </nav>
       {/* La clé referme la feuille après chaque navigation. */}
-      <div className="nx-sheet" id="nx-menu" popover="auto" key={`menu${path}`}>{menu}{me}</div>
+      <div className="nx-sheet" id="nx-menu" popover="auto" key={`menu${path}`}><InstallButton />{menu}{me}</div>
     </aside>
   );
 }

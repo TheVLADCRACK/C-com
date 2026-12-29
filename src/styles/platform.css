@@ -87,6 +87,10 @@
 .nx-nav .count { margin-left: auto; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--nx-accent); color: var(--nx-on-accent); border-radius: 999px; padding: 1px 7px; }
 .nx-nav hr { border: 0; border-top: 1px solid var(--nx-line); margin: 8px 4px; }
 .nx-me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--nx-line); border-radius: 12px; background: var(--nx-bg); }
+.nx-foot { margin-top: auto; position: sticky; bottom: -18px; display: grid; gap: 8px; padding: 12px 0 18px; margin-bottom: -18px; background: var(--nx-canvas); }
+.nx-getapp { display: grid; gap: 6px; }
+.nx-getapp .nx-btn { width: 100%; justify-content: center; }
+.nx-getapp small { color: var(--nx-muted); font-size: 12.5px; line-height: 1.4; text-align: center; }
 .nx-me small { display: block; color: var(--nx-muted); font-size: 11.5px; }
 .nx-me strong { display: block; font-size: 13.5px; font-weight: 600; }
 .nx-brand { display: flex; align-items: center; gap: 9px; padding: 2px 8px 12px; font-weight: 600; font-size: 17px; letter-spacing: -0.03em; }
@@ -292,7 +296,7 @@
 @media (max-width: 860px) {
   .nx-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); padding: 0; }
   .nx-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--nx-line); flex-direction: row; align-items: center; gap: 10px; padding: 10px 16px; overflow: visible; }
-  .nx-side .nx-nav, .nx-side .nx-me { display: none; }
+  .nx-side .nx-nav, .nx-side .nx-foot { display: none; }
   .nx-side .nx-brand { padding: 0; }
   .nx-side .nx-brand span { display: none; }
   .nx-side .nx-switch { flex: 1; min-width: 0; }
@@ -323,6 +327,7 @@
 @media (prefers-reduced-motion: reduce) { .nx-sheet:popover-open { animation: none; } }
 .nx-side .nx-sheet .nx-nav { display: block; }
 .nx-side .nx-sheet .nx-nav a { min-height: 44px; font-size: 15px; }
+.nx-sheet .nx-getapp .nx-btn { min-height: 46px; }
 .nx-side .nx-sheet .nx-me { display: flex; margin-top: 16px; }
 .nx-bottom .ic { position: relative; display: grid; place-items: center; height: 22px; }
 .nx-bottom .count { position: absolute; top: -4px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--nx-red); color: light-dark(#ffffff, #19191c); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
@@ -374,6 +379,16 @@
 }
 
 @media (max-width: 860px) { .nx-bottom { display: flex; } }
+.nx-side-wait { height: 52px; border-radius: 14px; }
+.nx-install { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding: 10px 12px; border: 1px solid var(--nx-line); border-radius: 14px; background: var(--nx-bg); }
+.nx-install img { flex: none; border-radius: 10px; }
+.nx-install p { flex: 1; min-width: 0; }
+.nx-install b, .nx-install small { display: block; }
+.nx-install small { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.nx-auth .nx-install { align-self: end; width: min(380px, 100%); margin: 24px 0 0; }
+.nx-auth .nx-install .nx-btn { width: auto; min-height: 40px; }
+@media (max-height: 700px) { .nx-auth .nx-install { display: none; } } /* petit écran : le formulaire reste exactement centré */
+@media (max-width: 860px) { .nx-side-wait { flex: 1; } }
 
 
 /* Gestion : sélecteur de période, compte de résultat, barres du bénéfice */

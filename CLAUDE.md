@@ -21,7 +21,7 @@ Plateforme multi-boutiques (type Shopify) réservée au propriétaire et à son 
 ## Design
 
 - Outil : porcelaine et encre, sobre, sans bleu électrique (docs/DESIGN.md). Plus Jakarta Sans, icônes Lucide, logo `public/logo.svg`.
-- Boutiques : style réglé par boutique dans l'éditeur. Energy Plus : noir et or, titres Instrument Serif, logo de la boutique comme favicon public.
+- Boutiques : style réglé par boutique dans l'éditeur. Energy Plus : fond blanc, texte et boutons noirs, une pointe d'or, titres Plus Jakarta Sans, grandes photos sur fond clair, logo de la boutique comme favicon public.
 - Couleurs et tailles uniquement via les variables CSS (`src/styles`).
 
 ## Règles absolues

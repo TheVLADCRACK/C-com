@@ -38,7 +38,7 @@ export function ProductCard({ p, priority = false, look, ratio }: { p: Product; 
         <h3><Link href={href}>{p.name}</Link></h3>
         <div className="meta">
           {style === "complet" && <small>{soldOut ? t("Bientôt de retour") : p.variants.length > 1 ? t("{0} versions · en stock", p.variants.length) : t("En stock")}</small>}
-          <span className="sf-price">{p.variants.length > 1 && <span style={{ fontWeight: 500, fontSize: 12, color: "var(--muted)" }}>{t("dès")} </span>}{money(min)}{compare && <s>{money(compare)}</s>}</span>
+          <span className="sf-price">{p.variants.some((v) => v.price !== min) && <span style={{ fontWeight: 500, fontSize: 12, color: "var(--muted)" }}>{t("dès")} </span>}{money(min)}{compare && <s>{money(compare)}</s>}</span>
         </div>
       </div>
       {style === "complet" && (
