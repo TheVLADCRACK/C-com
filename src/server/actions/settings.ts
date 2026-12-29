@@ -7,10 +7,12 @@ import { one, q, tx } from "@/lib/db";
 import { isCountry, mobileOf } from "@/lib/countries";
 import { normalizeCmPhone } from "@/lib/format";
 import { validIds } from "@/lib/pixels";
+import { ALERTS } from "@/lib/telegram";
 import { audit } from "@/server/auth";
 import { refreshStore as refresh, storeCtx as ctx } from "@/server/guard";
 import { DEFAULT_WA, getPages } from "@/server/repo";
 import { reviewCount } from "@/server/sections";
+import { alertTeam } from "@/server/telegram";
 import type { ActionResult } from "./manage";
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -50,6 +52,7 @@ export async function saveStoreSettings(storeSlug: string, _: ActionResult | und
   await q(`UPDATE ecom.stores SET name = $2, tagline = $3, status = $4, contact = $5, social = $6, settings = $7 WHERE id = $1`, [
     store.id, v.name, v.tagline, v.status, { phone, whatsapp, email: v.email, hours: v.hours }, { facebook: v.facebook, instagram: v.instagram, tiktok: v.tiktok }, settings]);
   await audit(staff, store.id, "Paramètres modifiés", store.slug, { status: v.status, eurRate: v.eurRate, taxRate: v.taxRate, lowStock: v.lowStock, withdrawRate: v.withdrawRate, stateTax: v.stateTax, cartDelay: v.cartDelay });
+  if (v.status !== store.status) await alertTeam(ALERTS.store(v.name, v.status === "active" ? "mise en ligne" : "retirée du public", staff.name));
   refresh(store.slug);
   return { ok: true, message: "Paramètres enregistrés." };
 }

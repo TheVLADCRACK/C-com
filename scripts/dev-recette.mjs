@@ -7,7 +7,7 @@ for (const line of readFileSync(new URL("../.env.test-recette", import.meta.url)
   const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
   if (m) process.env[m[1]] = m[2].replace(/^"(.*)"$/, "$1");
 }
-// Les clés réelles de .env.local ne servent jamais ici : aucun paiement ne peut partir d'un essai.
-for (const k of ["SEBPAY_PUBLIC_KEY", "SEBPAY_SECRET_KEY", "SEBPAY_WEBHOOK_SECRET", "SASPAY_API_KEY", "SASPAY_WEBHOOK_SECRET", "GENIUSPAY_API_KEY", "GENIUSPAY_API_SECRET", "GENIUSPAY_WEBHOOK_SECRET"]) process.env[k] = "";
+// Les clés réelles de .env.local ne servent jamais ici : aucun paiement ni aucune alerte ne peut partir d'un essai.
+for (const k of ["SEBPAY_PUBLIC_KEY", "SEBPAY_SECRET_KEY", "SEBPAY_WEBHOOK_SECRET", "SASPAY_API_KEY", "SASPAY_WEBHOOK_SECRET", "GENIUSPAY_API_KEY", "GENIUSPAY_API_SECRET", "GENIUSPAY_WEBHOOK_SECRET", "TELEGRAM_BOT_TOKEN"]) process.env[k] = "";
 const mode = process.argv[2] ?? "dev";
 spawn(process.execPath, ["node_modules/next/dist/bin/next", mode, ...(mode === "build" ? [] : ["-p", "3000"])], { stdio: "inherit", env: process.env }).on("exit", (c) => process.exit(c ?? 0));

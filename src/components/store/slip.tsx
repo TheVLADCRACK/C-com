@@ -25,10 +25,11 @@ function download(s: Slip, t: T, lang: string) {
  * Paiement en ligne : attend la confirmation du serveur (statut relu chez le prestataire) avant de marquer « Payé ».
  */
 export function SlipDownload({ storeSlug, number, token }: { storeSlug: string; number: string; token: string }) {
-  const { t, lang } = useStore();
+  const { t, lang, base } = useStore();
   const [slip, setSlip] = useState<Stored | null>(null);
   const [state, setState] = useState<"idle" | "waiting" | "failed" | "timeout">("idle");
 
+  const [paid, setPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const retry = async () => {
@@ -52,23 +53,28 @@ export function SlipDownload({ storeSlug, number, token }: { storeSlug: string; 
   useEffect(() => {
     let s: Stored | null = null;
     try { s = JSON.parse(sessionStorage.getItem(slipKey(number)) ?? "null") as Stored | null; } catch { /* stockage indisponible */ }
-    if (!s || s.number !== number) return;
+    if (s?.number !== number) s = null;
     setSlip(s);
-    if (!s.online || s.paid) return finish(s);
+    if (s && (!s.online || s.paid)) { setPaid(!!s.paid); return finish(s); }
+    if (!token) return;
     // Mobile Money ou carte : vérification toutes les 4 s pendant 3 minutes au plus.
-    setState("waiting");
+    // Sans bordereau en mémoire (retour ouvert dans un autre onglet ou navigateur, fréquent sur téléphone), le serveur dit s'il y a un paiement à suivre.
+    if (s) setState("waiting");
     let tries = 0;
-    const timer = setInterval(async () => {
+    const look = async () => {
       tries += 1;
-      const r = token ? await orderPaymentStatus(storeSlug, number, token).catch(() => null) : null;
-      if (r?.paid) { clearInterval(timer); const paid = { ...s!, paid: true }; setSlip(paid); setState("idle"); finish(paid); }
+      const r = await orderPaymentStatus(storeSlug, number, token).catch(() => null);
+      if (r && !r.online) { clearInterval(timer); setState("idle"); }
+      else if (r?.paid) { clearInterval(timer); setPaid(true); setState("idle"); if (s) { const done = { ...s, paid: true }; setSlip(done); finish(done); } }
       else if (r?.failed) { clearInterval(timer); setState("failed"); }
       else if (tries >= 45) { clearInterval(timer); setState("timeout"); }
-    }, 4000);
+      else if (r) setState("waiting");
+    };
+    const timer = setInterval(look, 4000);
+    void look();
     return () => clearInterval(timer);
   }, [number, storeSlug, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!slip) return null;
   return (
     <>
       {state === "waiting" && <p role="status" style={{ width: "100%", textAlign: "center", fontWeight: 600 }}>{t("Vérification de votre paiement… Cette page se met à jour toute seule.")}</p>}
@@ -76,9 +82,9 @@ export function SlipDownload({ storeSlug, number, token }: { storeSlug: string; 
       {state === "timeout" && <p role="status" style={{ width: "100%", textAlign: "center" }}>{t("Paiement pas encore confirmé. Si vous avez validé, il apparaîtra dans quelques minutes ; sinon nous vous appelons.")}</p>}
       {(state === "failed" || state === "timeout") && token && <button type="button" className="sf-btn primary" disabled={busy} onClick={retry}><Icon name="lock" size={16} /> {busy ? t("Ouverture…") : t("Reprendre le paiement")}</button>}
       {note && <p role="alert" className="sf-error" style={{ width: "100%", textAlign: "center" }}>{note}</p>}
-      {slip.paid && <p role="status" style={{ width: "100%", textAlign: "center", fontWeight: 600, color: "var(--ok)" }}>{t("Paiement reçu : rien à payer à la livraison.")}</p>}
-      {state !== "waiting" && <button type="button" className="sf-btn gold" onClick={() => download(slip, t, lang)}><Icon name="download" size={16} /> {t("Télécharger le bordereau")}</button>}
-      {slip.paid && slip.online && token && <button type="button" className="sf-btn outline" onClick={async () => { const inv = await orderInvoice(storeSlug, number, token).catch(() => null); if (inv) download({ ...inv, trackUrl: slip.trackUrl }, t, lang); }}><Icon name="download" size={16} /> {t("Télécharger la facture")}</button>}
+      {paid && <p role="status" style={{ width: "100%", textAlign: "center", fontWeight: 600, color: "var(--ok)" }}>{t("Paiement reçu : rien à payer à la livraison.")}</p>}
+      {slip && state !== "waiting" && <button type="button" className="sf-btn gold" onClick={() => download(slip, t, lang)}><Icon name="download" size={16} /> {t("Télécharger le bordereau")}</button>}
+      {paid && token && <button type="button" className="sf-btn outline" onClick={async () => { const inv = await orderInvoice(storeSlug, number, token).catch(() => null); if (inv) download({ ...inv, trackUrl: slip?.trackUrl ?? `${window.location.host}${base}/suivi-commande` }, t, lang); }}><Icon name="download" size={16} /> {t("Télécharger la facture")}</button>}
     </>
   );
 }

@@ -56,6 +56,23 @@ function signed(raw: string, ts: string, signatures: string[], secret: string, n
 const headerSigned = (secretOf: () => string) => (raw: string, h: Headers, secret = secretOf(), now = Date.now()) =>
   signed(raw, h.get("x-webhook-timestamp") ?? "", [h.get("x-webhook-signature") ?? ""], secret, now);
 
+/**
+ * GeniusPay signe `json_encode` (PHP) de son message, pas forcément les octets envoyés : « / » et les accents peuvent y être écrits autrement.
+ * On essaie donc les écritures équivalentes du même corps ; toutes exigent le secret, et le contenu reste le même.
+ */
+export function jsonForms(raw: string): string[] {
+  const ascii = (s: string) => s.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  // Chaînes réécrites une à une ; nombres laissés tels quels, car JSON.parse perdrait « 10000.0 ».
+  const compact = raw.match(/"(?:[^"\\]|\\.)*"|[^\s"]+/g);
+  if (!compact) return [raw];
+  try {
+    JSON.parse(raw);
+    const plain = compact.map((t) => (t[0] === '"' ? JSON.stringify(JSON.parse(t)) : t)).join("");
+    const slashed = plain.replaceAll("/", "\\/");
+    return [...new Set([raw, ascii(slashed), slashed, ascii(plain), plain, JSON.stringify(JSON.parse(raw))])];
+  } catch { return [raw]; } // corps illisible : seule la signature exacte est essayée
+}
+
 const seb = () => { const e = env(); return { url: e.SEBPAY_PUBLIC_KEY.startsWith("pk_live_") ? "https://newapi.sebpay.bj/api/v1" : "https://api.sandbox.sebpay.bj/api/v1", h: { "X-Public-Key": e.SEBPAY_PUBLIC_KEY, "X-Secret-Key": e.SEBPAY_SECRET_KEY } }; };
 const sas = () => { const k = env().SASPAY_API_KEY; return { url: k.startsWith("sk_live_") ? "https://api.saspay.me/api/v1" : "https://sandbox-api.saspay.me/api/v1", h: { Authorization: `Bearer ${k}` } }; };
 const gen = () => { const e = env(); return { url: "https://geniuspay.ci/api/v1/merchant", h: { "X-API-Key": e.GENIUSPAY_API_KEY, "X-API-Secret": e.GENIUSPAY_API_SECRET } }; };
@@ -136,7 +153,7 @@ const geniuspay: Provider = {
     return { state: s === "completed" ? "paid" : /^(failed|expired|cancelled)$/.test(s) ? "failed" : "pending", amount: int(d.amount), currency: str(d.currency) || undefined, net: int(d.net_amount), reference: str(d.reference) };
   },
   async ping() { const { url, h } = gen(); return (await call(`${url}/account`, h)).status === 200; },
-  verify: headerSigned(() => env().GENIUSPAY_WEBHOOK_SECRET),
+  verify: (raw, h, secret, now) => jsonForms(raw).some((form) => headerSigned(() => env().GENIUSPAY_WEBHOOK_SECRET)(form, h, secret, now)),
 };
 
 export const PROVIDERS: Record<ProviderId, Provider> = { sebpay, saspay, geniuspay };

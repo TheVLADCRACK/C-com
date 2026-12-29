@@ -2,13 +2,16 @@ import "server-only";
 import { after } from "next/server";
 import { one, q, tx } from "@/lib/db";
 import { env } from "@/lib/env";
-import { COUNTRIES, downTime, type PayMethod, type ProviderId, type ProviderState, routeProviders } from "@/lib/payment";
+import { COUNTRIES, downTime, PAY_METHODS, type PayMethod, type ProviderId, type ProviderState, routeProviders } from "@/lib/payment";
 import { randomToken } from "@/lib/security";
 import { logError } from "@/server/errors";
 import { alertRestock } from "@/server/notify";
 import { flushPush, pushSoon } from "@/server/push";
 import { refreshRates } from "@/server/rates";
 import { isProvider, PROVIDERS, type Remote } from "@/server/providers";
+import { ALERTS } from "@/lib/telegram";
+import { watchServices } from "@/server/health";
+import { alertTeam } from "@/server/telegram";
 
 /* ───────────── État des prestataires ───────────── */
 
@@ -34,12 +37,21 @@ export async function payCountries(): Promise<string[]> {
   return Object.keys(COUNTRIES).filter((c) => on.some((p) => p.countries.includes(c)));
 }
 
-const healthy = (id: ProviderId) => q("UPDATE ecom.payment_providers SET failures = 0, down_until = NULL, last_ok_at = now() WHERE id = $1", [id]);
+// Un seul échec est souvent passager : la panne est annoncée au deuxième de suite, et son retour seulement si elle l'a été.
+const DOWN = 2;
+async function healthy(id: ProviderId) {
+  const r = await one<{ before: number }>(`UPDATE ecom.payment_providers p SET failures = 0, down_until = NULL, last_ok_at = now()
+    FROM (SELECT id, failures FROM ecom.payment_providers WHERE id = $1 FOR UPDATE) o WHERE p.id = o.id RETURNING o.failures before`, [id]);
+  if (r && r.before >= DOWN) await alertTeam(ALERTS.providerUp(PROVIDERS[id].label));
+}
 
 async function outage(id: ProviderId, message: string) {
   const r = await one<{ failures: number }>("UPDATE ecom.payment_providers SET failures = failures + 1, last_error = $2, last_error_at = now() WHERE id = $1 RETURNING failures", [id, message]);
   await q("UPDATE ecom.payment_providers SET down_until = $2 WHERE id = $1", [id, new Date(Date.now() + downTime(r?.failures ?? 1))]);
-  await logError(`paiement ${PROVIDERS[id].label}`, message);
+  await logError(`paiement ${PROVIDERS[id].label}`, message, "", true);
+  if (r?.failures !== DOWN) return;
+  const others = (await getProviders()).filter((p) => p.id !== id && p.enabled && p.configured && p.downUntil < Date.now()).map((p) => p.label);
+  await alertTeam(ALERTS.providerDown(PROVIDERS[id].label, message, others));
 }
 
 /** Interroge chaque prestataire réglé : une panne est repérée avant qu'un client n'y arrive, un retour à la normale aussi. */
@@ -55,7 +67,7 @@ export async function probeProviders(only?: ProviderId) {
 
 /* ───────────── Ouverture d'un paiement, avec bascule automatique ───────────── */
 
-type OrderRef = { id: string; number: string; storeId: string; storeName: string; total: number; customer: { firstName: string; lastName: string; phone: string; email?: string } };
+type OrderRef = { id: string; number: string; storeId: string; storeName: string; total: number; customer: { firstName: string; lastName: string; phone: string } };
 
 /**
  * Ouvre une page de paiement chez le premier prestataire qui répond. Si l'un tombe, le suivant prend le relais dans le même appel :
@@ -68,7 +80,7 @@ export async function openPayment(o: OrderRef, method: Exclude<PayMethod, "cod">
     await q("INSERT INTO ecom.payments (store_id, order_id, provider, method, external_id, amount, country) VALUES ($1,$2,$3,$4,$5,$6,$7)", [o.storeId, o.id, id, method, externalId, o.total, country]);
     const r = await p.create({
       amount: o.total, externalId, description: `Commande ${o.number} · ${o.storeName}`.slice(0, 120), returnUrl, webhookUrl: `${env().APP_URL.replace(/\/$/, "")}/api/webhooks/${id}`, country, method,
-      customer: { name: `${o.customer.firstName} ${o.customer.lastName}`.trim(), email: o.customer.email || env().CONTACT_EMAIL, phone: o.customer.phone.replace(/\D/g, "") },
+      customer: { name: `${o.customer.firstName} ${o.customer.lastName}`.trim(), email: env().CONTACT_EMAIL, phone: o.customer.phone.replace(/\D/g, "") },
     }).catch((e: unknown) => ({ ok: false as const, outage: true, message: `Injoignable (${e instanceof Error ? e.name : "erreur"})` }));
     if (r.ok) {
       await q("UPDATE ecom.payments SET provider_payment_id = $2, gateway_url = $3, updated_at = now() WHERE external_id = $1", [externalId, r.id, r.url]);
@@ -78,6 +90,7 @@ export async function openPayment(o: OrderRef, method: Exclude<PayMethod, "cod">
     await q("UPDATE ecom.payments SET status = 'FAILED', error = $2, updated_at = now() WHERE external_id = $1", [externalId, r.message]);
     await (r.outage ? outage(id, r.message) : logError(`paiement ${p.label}`, r.message));
   }
+  await alertTeam(ALERTS.cannotPay(o.storeName, PAY_METHODS.find((m) => m.key === method)!.label, COUNTRIES[country] ?? country), { key: `payer:${country}:${method}`, seconds: 3600 });
   await q("INSERT INTO ecom.order_events (store_id, order_id, label) VALUES ($1,$2,'Paiement en ligne indisponible au moment de la commande')", [o.storeId, o.id]);
   await q("UPDATE ecom.orders SET payment_status = 'unpaid' WHERE id = $1 AND payment_status <> 'paid'", [o.id]);
   return null;
@@ -100,15 +113,21 @@ export async function reconcilePayment(paymentId: string): Promise<string> {
   const v = await PROVIDERS[p.provider].read(p.provider_payment_id);
   if (!v || v.state === "pending") return "PENDING";
   if (v.state === "failed") return settle(p, "FAILED", "Paiement en ligne non abouti");
-  if (!accepted(p.amount, v)) return settle(p, "FAILED", `Paiement refusé : ${v.amount} ${v.currency ?? ""} reçus au lieu de ${p.amount} FCFA`);
+  if (!accepted(p.amount, v)) {
+    const detail = `${v.amount} ${v.currency ?? ""} reçus au lieu de ${p.amount} FCFA`;
+    await alertTeam(ALERTS.wrongAmount(PROVIDERS[p.provider].label, detail), { key: `montant:${p.id}`, seconds: 86_400 });
+    return settle(p, "FAILED", `Paiement refusé : ${detail}`);
+  }
   return settle(p, "COMPLETED", "Paiement en ligne reçu", v);
 }
 
 async function settle(p: Row, status: "COMPLETED" | "FAILED", label: string, v?: Remote): Promise<string> {
+  let doubled = false;
   await tx(async (t) => {
     if (!(await t.one("SELECT 1 FROM ecom.payments WHERE id = $1 AND status = 'PENDING' FOR UPDATE", [p.id]))) return; // déjà traité par un autre appel
     const order = await t.one<{ payment_status: string }>("SELECT payment_status FROM ecom.orders WHERE id = $1 FOR UPDATE", [p.order_id]);
     const twice = status === "COMPLETED" && order?.payment_status === "paid";
+    doubled = twice;
     await t.q("UPDATE ecom.payments SET status = $2, transaction_id = $3, reference = $4, charged = $5, net = $6, error = $7, updated_at = now() WHERE id = $1",
       [p.id, status, p.provider_payment_id, v?.reference ?? null, v ? (v.amount ?? p.amount) : null, v?.net ?? null, status === "FAILED" ? label : null]);
     if (status === "COMPLETED") await t.q("UPDATE ecom.orders SET payment_status = 'paid' WHERE id = $1", [p.order_id]);
@@ -120,6 +139,10 @@ async function settle(p: Row, status: "COMPLETED" | "FAILED", label: string, v?:
         twice ? "Remboursez le second paiement." : status === "COMPLETED" ? `${p.amount.toLocaleString("fr-FR")} FCFA payés en ligne.` : "La commande reste à régler à la livraison."]);
   });
   pushSoon();
+  if (doubled) {
+    const o = await one<{ number: string; name: string }>("SELECT o.number, s.name FROM ecom.orders o JOIN ecom.stores s ON s.id = o.store_id WHERE o.id = $1", [p.order_id]);
+    if (o) await alertTeam(ALERTS.paidTwice(o.name, o.number, `${p.amount.toLocaleString("fr-FR")} FCFA`));
+  }
   return (await one<{ status: string }>("SELECT status FROM ecom.payments WHERE id = $1", [p.id]))?.status ?? status;
 }
 
@@ -139,10 +162,12 @@ export async function reconcilePending(ids: string[] = []) {
  * Appelé par /api/cron, mais aussi après une commande et par la console ouverte : une panne du planificateur n'arrête rien.
  */
 export async function maintain(): Promise<boolean> {
-  const mine = await one(`INSERT INTO ecom.system_state (key) VALUES ('entretien') ON CONFLICT (key) DO UPDATE SET at = now() WHERE ecom.system_state.at < now() - interval '4 minutes' RETURNING key`);
+  const mine = await one<{ prev: Date | null }>(`WITH old AS (SELECT at FROM ecom.system_state WHERE key = 'entretien') INSERT INTO ecom.system_state (key) VALUES ('entretien') ON CONFLICT (key) DO UPDATE SET at = now() WHERE ecom.system_state.at < now() - interval '4 minutes' RETURNING (SELECT at FROM old) prev`);
   if (!mine) return false;
+  const silent = mine.prev ? Math.round((Date.now() - new Date(mine.prev).getTime()) / 60_000) : 0;
+  if (silent > 60) await alertTeam(ALERTS.tasksStopped(silent), { key: "taches", seconds: 86_400 });
   await Promise.all([
-    probeProviders(), reconcilePending(), refreshRates(), alertRestock(),
+    probeProviders(), reconcilePending(), refreshRates(), alertRestock(), watchServices(),
     q("DELETE FROM ecom.rate_limits WHERE window_start < now() - interval '2 days'"),
     q("DELETE FROM ecom.app_errors WHERE resolved_at < now() - interval '30 days'"),
     q("DELETE FROM ecom.notifications WHERE created_at < now() - interval '90 days'"),

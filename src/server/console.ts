@@ -1,42 +1,21 @@
 import "server-only";
-import { AwsClient } from "aws4fetch";
 import { one, q } from "@/lib/db";
-import { env } from "@/lib/env";
+import { type Check, checkAuth, checkStorage, timed } from "@/server/health";
 import { getProviders } from "@/server/payments";
 
 /* Lectures de la console : santé de l'infrastructure, activité des boutiques, paiements et erreurs. */
 
-export type Check = { label: string; ok: boolean; warn?: boolean; detail: string; ms?: number };
-
-async function timed(label: string, run: () => Promise<string>): Promise<Check> {
-  const t = performance.now();
-  try {
-    const detail = await run();
-    const ms = Math.round(performance.now() - t);
-    return { label, ok: true, warn: ms > 1500, detail, ms };
-  } catch (e) { return { label, ok: false, detail: e instanceof Error && e.name === "TimeoutError" ? "Ne répond pas" : "En panne" }; }
-}
-const signal = () => AbortSignal.timeout(6000);
+export type { Check };
 
 /** Contrôle en direct des services dont dépend l'application. */
 export async function checkSystem(): Promise<Check[]> {
-  const e = env();
   const live = await Promise.all([
     timed("Base de données", async () => {
       const r = await one<{ size: string; n: string }>("SELECT pg_size_pretty(pg_database_size(current_database())) size, (SELECT count(*) FROM public.schema_migrations) n");
       return `${r?.size.replace("MB", "Mo").replace("GB", "Go").replace("kB", "Ko")} utilisés, ${r?.n} migrations`;
     }),
-    timed("Connexion de l'équipe", async () => {
-      const r = await fetch(`${e.NEON_AUTH_BASE_URL.replace(/\/$/, "")}/get-session`, { signal: signal(), cache: "no-store" });
-      if (r.status >= 500) throw new Error();
-      return "Neon Auth répond";
-    }),
-    timed("Images", async () => {
-      const s3 = new AwsClient({ accessKeyId: e.AWS_ACCESS_KEY_ID, secretAccessKey: e.AWS_SECRET_ACCESS_KEY, region: e.AWS_REGION, service: "s3" });
-      const r = await s3.fetch(`${e.AWS_ENDPOINT_URL_S3}/${e.S3_BUCKET}?list-type=2&max-keys=1`, { signal: signal() });
-      if (!r.ok) throw new Error();
-      return "Stockage accessible";
-    }),
+    checkAuth(),
+    checkStorage(),
   ]);
   const [state, providers, errors] = await Promise.all([one<{ at: Date }>("SELECT at FROM ecom.system_state WHERE key = 'entretien'"), getProviders(), countErrors()]);
   const age = state ? Math.round((Date.now() - new Date(state.at).getTime()) / 60000) : null;

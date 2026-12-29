@@ -23,7 +23,8 @@ const schema = z.object({
   SASPAY_WEBHOOK_SECRET: z.string().default(""),
   GENIUSPAY_API_KEY: z.string().regex(/^(pk_(sandbox|live)_\S+)?$/).default(""),
   GENIUSPAY_API_SECRET: z.string().default(""),
-  GENIUSPAY_WEBHOOK_SECRET: z.string().default(""),
+  GENIUSPAY_WEBHOOK_SECRET: z.string().trim().default(""),
+  TELEGRAM_BOT_TOKEN: z.string().trim().default(""), // forme non imposée : une faute de copie ne doit pas arrêter les boutiques
 });
 
 export type Env = z.infer<typeof schema>;

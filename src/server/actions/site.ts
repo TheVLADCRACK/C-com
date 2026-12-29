@@ -6,6 +6,7 @@ import { z } from "zod";
 import { starterPages } from "@/data/pages";
 import { one, q, tx } from "@/lib/db";
 import { personalize } from "@/lib/tabula";
+import { ALERTS } from "@/lib/telegram";
 import { isTemplate, TEMPLATES, templateError } from "@/lib/templates";
 import { applyTheme, THEMES } from "@/lib/themes";
 import type { Section } from "@/lib/types";
@@ -13,6 +14,7 @@ import { audit, FRONT_TAG, requirePermission } from "@/server/auth";
 import { getStore } from "@/server/repo";
 import { reviewCount, SectionsIn, ThemeIn } from "@/server/sections";
 import { library } from "@/server/tabula";
+import { alertTeam } from "@/server/telegram";
 import type { ActionResult } from "./manage";
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -108,6 +110,7 @@ export async function createStore(_: ActionResult | undefined, f: FormData): Pro
     }
     await t.q("INSERT INTO ecom.audit_log (store_id, actor_id, actor_name, action, target) VALUES ($1,$2,$3,'Boutique créée',$4)", [s.id, staff.id, staff.name, v.slug]);
   });
+  await alertTeam(ALERTS.store(v.name, "créée", staff.name));
   revalidatePath("/", "layout");
   revalidateTag(FRONT_TAG, { expire: 0 });
   redirect(`/b/${v.slug}/editeur`);

@@ -7,7 +7,7 @@ import { NotificationBell } from "./notifications";
 import { ThemeToggle } from "./theme-toggle";
 
 const LABELS: Record<string, string> = {
-  b: "", commandes: "Commandes", surveillance: "Surveillance", produits: "Produits", categories: "Catégories", clients: "Clients", livraison: "Livraison", paiements: "Paiements",
+  b: "", commandes: "Commandes", surveillance: "Surveillance", telegram: "Alertes Telegram", produits: "Produits", categories: "Catégories", clients: "Clients", livraison: "Livraison", paiements: "Paiements",
   editeur: "Éditeur de site", articles: "Articles", pages: "Pages", parametres: "Paramètres", boutiques: "Boutiques", nouvelle: "Nouvelle boutique", modifier: "Modifier", produit: "Page produit",
   nouveau: "Nouveau", equipe: "Équipe", messages: "Messages", avis: "Avis clients", promotions: "Promotions", compta: "Comptabilité", achats: "Achats et stock", depenses: "Dépenses et pertes", campagnes: "Campagnes et pixels", journal: "Journal d'activité", suivi: "Pixels et suivi", paniers: "Relances", popups: "Fenêtres", formulaire: "Formulaire de commande", anglais: "Version anglaise", importer: "Importer",
 };

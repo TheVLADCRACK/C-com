@@ -55,6 +55,7 @@ export function Sidebar({ stores, pending, unread = {}, errors, access, user }: 
         ...(access.console ? [{ title: "Technique", items: [
           { href: "/paiements", label: "Paiements", icon: "card" },
           { href: "/surveillance", label: "Surveillance", icon: "chart", count: errors },
+          { href: "/telegram", label: "Alertes Telegram", icon: "bell" },
           { href: "/journal", label: "Journal", icon: "history" },
         ] as Item[] }] : []),
         { title: "Compte", items: [

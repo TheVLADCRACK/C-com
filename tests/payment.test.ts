@@ -22,10 +22,18 @@ describe("webhooks signés", () => {
   it.each(["saspay", "geniuspay"] as const)("%s : horodatage et corps signés", (id) => {
     const v = PROVIDERS[id].verify, good = mac(`${ts}.${body}`);
     expect(v(body, std(good), secret, now)).toBe(true);
-    expect(v(`${body} `, std(good), secret, now)).toBe(false);
+    expect(v(body.replace("abc", "abd"), std(good), secret, now)).toBe(false);
     expect(v(body, std(good), secret, now + 301_000)).toBe(false);
     expect(v(body, std(mac(body)), secret, now)).toBe(false);
     expect(v(body, std(good), "", now)).toBe(false);
+  });
+  it("geniuspay : signature calculée sur le JSON réécrit par PHP ou par Node", () => {
+    const sent = '{ "event": "payment.success", "data": { "amount": 10000.0, "name": "Zoé", "url": "https://b.test/r" } }';
+    const php = '{"event":"payment.success","data":{"amount":10000.0,"name":"Zo\\u00e9","url":"https:\\/\\/b.test\\/r"}}';
+    const v = PROVIDERS.geniuspay.verify, sign = (s: string) => std(mac(`${ts}.${s}`));
+    for (const [body, signed] of [[sent, php], [php, JSON.stringify(JSON.parse(php))], [sent, sent], [JSON.stringify(JSON.parse(sent)), JSON.stringify(JSON.parse(sent))]] as const) expect(v(body, sign(signed), secret, now)).toBe(true);
+    expect(v(sent.replace("10000.0", "1.0"), sign(php), secret, now)).toBe(false);
+    expect(v("pas du json", sign(php), secret, now)).toBe(false);
   });
   it("sebpay : accepte chaque v1 pendant une rotation de secret", () => {
     const h = new Headers({ "x-sebpay-webhook-signature": `t=${ts},v1=${"0".repeat(64)},v1=${mac(`${ts}.${body}`)}` });

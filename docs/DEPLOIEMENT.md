@@ -12,7 +12,11 @@ Le même code tourne sur Vercel (version 1) et sur Hostinger Node.js (version 2)
 
 ## Domaine
 
-`ROOT_DOMAIN` est le domaine de l'outil ; chaque boutique est à `<boutique>.<ROOT_DOMAIN>`. Il faut un enregistrement et un certificat génériques (`*.<ROOT_DOMAIN>`).
+`ROOT_DOMAIN` est le domaine de l'outil (en production `c-com.nerix.site`, avec `APP_URL=https://c-com.nerix.site`) ; chaque boutique est à `<boutique>.<ROOT_DOMAIN>`. Il faut un enregistrement et un certificat génériques (`*.<ROOT_DOMAIN>`).
+
+## Changer le nom de la base Neon
+
+Essayé sur la branche de test : le nom figure dans `DATABASE_URL` **et** dans `NEON_AUTH_BASE_URL` (`…/<base>/auth`). Dès le renommage, l'ancien nom ne répond plus : changer les deux variables chez l'hébergeur et redéployer aussitôt.
 
 ## Hostinger
 

@@ -22,15 +22,15 @@ Un paiement n'est accepté qu'après relecture chez le prestataire et contrôle 
 
 | Prestataire | Variables | Webhook |
 | --- | --- | --- |
-| SebPay | `SEBPAY_PUBLIC_KEY`, `SEBPAY_SECRET_KEY`, `SEBPAY_WEBHOOK_SECRET` | `https://<domaine de l'outil>/api/webhooks/sebpay` |
-| SasPay | `SASPAY_API_KEY`, `SASPAY_WEBHOOK_SECRET` | `https://<domaine de l'outil>/api/webhooks/saspay`, événement `transaction.success` |
-| GeniusPay | `GENIUSPAY_API_KEY`, `GENIUSPAY_API_SECRET`, `GENIUSPAY_WEBHOOK_SECRET` | `https://<domaine de l'outil>/api/webhooks/geniuspay`, événements `payment.*` |
+| SebPay | `SEBPAY_PUBLIC_KEY`, `SEBPAY_SECRET_KEY`, `SEBPAY_WEBHOOK_SECRET` | `https://c-com.nerix.site/api/webhooks/sebpay` |
+| SasPay | `SASPAY_API_KEY`, `SASPAY_WEBHOOK_SECRET` | `https://c-com.nerix.site/api/webhooks/saspay`, événement `transaction.success` |
+| GeniusPay | `GENIUSPAY_API_KEY`, `GENIUSPAY_API_SECRET`, `GENIUSPAY_WEBHOOK_SECRET` | `https://c-com.nerix.site/api/webhooks/geniuspay`, événements `payment.*` |
 
-`CONTACT_EMAIL` (par défaut `contact@nerix.site`) est transmis quand le client ne donne pas d'email.
+`CONTACT_EMAIL` (par défaut `contact@nerix.site`) est transmis aux prestataires pour chaque paiement, même si le client a donné son email : celui-ci reste dans la commande. Son nom et son numéro sont transmis aussi ; la page du prestataire les préremplit si elle le permet.
 
 ## À confirmer avec de vraies clés
 
-Aucun vrai paiement n'a été fait à ce jour. GeniusPay : vérifier en sandbox que sa signature porte sur le corps brut. Même sans webhook valide, le paiement est relu au retour du client et par la tâche de fond.
+Aucun vrai paiement n'a été fait à ce jour. GeniusPay signe le JSON réécrit par son serveur (guide du 30/12/2025) : les écritures équivalentes du même message sont acceptées, toujours avec le secret. À confirmer avec le bouton de test de son tableau de bord. Même sans webhook valide, le paiement est relu au retour du client et par la tâche de fond.
 
 ## Ajouter un prestataire
 

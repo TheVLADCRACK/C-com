@@ -125,7 +125,7 @@ export async function placeOrder(slug: string, input: z.input<typeof OrderIn>): 
   if (!online) return { ...summary, payment: { method: "cod" } };
 
   // La commande existe déjà : seule la relecture chez le prestataire la passera en « payée ».
-  const url = await openPayment({ id: res.id, number: res.number, storeId: store.id, storeName: store.name, total: res.total, customer: { firstName: v.firstName, lastName: v.lastName, phone, email: v.email } },
+  const url = await openPayment({ id: res.id, number: res.number, storeId: store.id, storeName: store.name, total: res.total, customer: { firstName: v.firstName, lastName: v.lastName, phone } },
     v.payment as "mobile_money" | "card", v.payCountry, confirmationUrl(store.slug, res.number, token));
   after(() => maintain());
   return url ? { ...summary, payment: { method: v.payment as "mobile_money" | "card", gatewayUrl: url } } : { ...summary, payment: { method: "cod" }, payLater: true };
@@ -153,16 +153,16 @@ export async function retryPayment(slug: string, number: string, token: string):
 }
 
 /** Statut d'une commande pour sa page de confirmation : numéro + jeton secret reçu à la commande (jamais le numéro seul). */
-export async function orderPaymentStatus(slug: string, number: string, token: string): Promise<{ paid: boolean; failed: boolean } | null> {
+export async function orderPaymentStatus(slug: string, number: string, token: string): Promise<{ paid: boolean; failed: boolean; online: boolean } | null> {
   const store = await getStore(storeSlug.parse(slug));
   if (!store || typeof number !== "string" || typeof token !== "string" || token.length > 100) return null;
-  const o = await one<{ payment_status: string; access_hash: string | null; id: string }>("SELECT id, payment_status, access_hash FROM ecom.orders WHERE store_id = $1 AND number = $2", [store.id, number.slice(0, 40)]);
+  const o = await one<{ payment_status: string; payment_method: PayMethod; access_hash: string | null; id: string }>("SELECT id, payment_status, payment_method, access_hash FROM ecom.orders WHERE store_id = $1 AND number = $2", [store.id, number.slice(0, 40)]);
   if (!o?.access_hash || !safeEqual(o.access_hash, sha256(token))) return null;
-  if (o.payment_status === "paid") return { paid: true, failed: false };
+  if (o.payment_status === "paid") return { paid: true, failed: false, online: o.payment_method !== "cod" };
   // Retour de la page de paiement : le statut est relu chez le prestataire (jamais la redirection seule).
   const p = await one<{ id: string; status: string }>("SELECT id, status FROM ecom.payments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1", [o.id]);
   const status = p && p.status === "PENDING" ? await reconcilePayment(p.id).catch(() => p.status) : p?.status;
-  return { paid: status === "COMPLETED", failed: status === "FAILED" || status === "CANCELLED" };
+  return { paid: status === "COMPLETED", failed: status === "FAILED" || status === "CANCELLED", online: !!p };
 }
 
 /** Facture d'une commande payée en ligne : numéro + jeton secret, jamais le numéro seul. */

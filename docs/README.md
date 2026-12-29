@@ -6,6 +6,7 @@
 | [DESIGN.md](DESIGN.md) | Couleurs, typographie, composants, logo |
 | [EDITEUR.md](EDITEUR.md) | Bibliothèque Tabula, éditeur de site, création d'une boutique |
 | [PROMOTIONS.md](PROMOTIONS.md) | Promotions et offres, fenêtres, formulaire de commande, avis, relances, pays et anglais, import |
+| [TELEGRAM.md](TELEGRAM.md) | Alertes de la plateforme sur Telegram |
 | [PAIEMENTS.md](PAIEMENTS.md) | Bascule automatique, mise en service des prestataires, webhooks |
 | [paiements/](paiements/) | Fiche technique de chaque prestataire |
 | [SECURITE.md](SECURITE.md) | Accès, contrôles, risques restants |

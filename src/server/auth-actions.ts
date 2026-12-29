@@ -4,8 +4,10 @@ import { z } from "zod";
 import { one, q } from "@/lib/db";
 import { env } from "@/lib/env";
 import { clientIpHash, rateLimit, safeEqual, sha256 } from "@/lib/security";
+import { ALERTS } from "@/lib/telegram";
 import { currentStaff, isOwner, neonAuth } from "./auth";
 import { readInvite } from "./repo";
+import { alertTeam } from "./telegram";
 
 export type AuthState = { error?: string } | undefined;
 
@@ -14,7 +16,10 @@ const SignIn = z.object({ email: z.email().max(200), password: z.string().min(1)
 export async function signInAction(_: AuthState, form: FormData): Promise<AuthState> {
   const parsed = SignIn.safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: "Email ou mot de passe invalide." };
-  if (!(await rateLimit(`login:${await clientIpHash()}`, 10, 900))) return { error: "Trop de tentatives. Réessayez dans 15 minutes." };
+  if (!(await rateLimit(`login:${await clientIpHash()}`, 10, 900))) {
+    await alertTeam(ALERTS.attack("Plus de 10 essais de connexion en 15 minutes depuis la même adresse. Elle est bloquée 15 minutes."), { key: "connexion", seconds: 3600 });
+    return { error: "Trop de tentatives. Réessayez dans 15 minutes." };
+  }
   const { data, error } = await neonAuth().signIn.email({ email: parsed.data.email.toLowerCase(), password: parsed.data.password });
   if (error || !data?.user?.id) return { error: "Email ou mot de passe incorrect." };
   // Le cookie de session n'est lisible qu'à la requête suivante : on vérifie l'équipe avec l'utilisateur renvoyé.
@@ -42,6 +47,7 @@ async function join(userId: string, email: string, name: string, areas: string[]
     `INSERT INTO ecom.staff (user_id, email, name, areas, store_ids) VALUES ($1,$2,$3,$4,$5)
      ON CONFLICT (user_id) DO UPDATE SET active = true, name = EXCLUDED.name, areas = EXCLUDED.areas, store_ids = EXCLUDED.store_ids RETURNING id`, [userId, email, name, areas, storeIds]);
   if (s) await q("INSERT INTO ecom.audit_log (actor_id, actor_name, action, target) VALUES ($1,$2,$3,$4)", [s.id, name, action, email]);
+  await alertTeam(ALERTS.member(name, `${action}.`));
 }
 
 /** Premier accès : seulement une adresse de ADMIN_EMAILS, avec le code d'installation. */
@@ -51,7 +57,10 @@ export async function signUpAction(_: AuthState, form: FormData): Promise<AuthSt
   if (!(await rateLimit(`signup:${await clientIpHash()}`, 5, 3600))) return { error: "Trop de tentatives. Réessayez dans une heure." };
   const email = d.data.email.toLowerCase();
   // Même réponse dans les deux cas : on ne révèle pas quelles adresses sont propriétaires.
-  if (!safeEqual(d.data.token, env().ADMIN_SETUP_TOKEN) || !isOwner(email)) return { error: "Adresse ou code d'installation refusé." };
+  if (!safeEqual(d.data.token, env().ADMIN_SETUP_TOKEN) || !isOwner(email)) {
+    await alertTeam(ALERTS.attack("Quelqu'un a essayé de créer un accès propriétaire avec une adresse ou un code faux."), { key: "proprietaire", seconds: 3600 });
+    return { error: "Adresse ou code d'installation refusé." };
+  }
   const userId = await openAccount(email, d.data.password, d.data.name);
   if (!userId) return { error: "Un compte existe déjà avec un autre mot de passe. Utilisez « Mot de passe oublié »." };
   await join(userId, email, d.data.name, [], null, "Création de l'accès propriétaire");
