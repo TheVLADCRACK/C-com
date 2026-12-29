@@ -9,6 +9,7 @@ import { ProductCard } from "@/components/store/product-card";
 import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { etaText } from "@/lib/format";
+import { storeUrl } from "@/lib/site";
 import type { T } from "@/lib/i18n";
 import { defaultSections } from "@/lib/templates";
 import type { City, ProductPageKey } from "@/lib/types";
@@ -24,8 +25,8 @@ async function load(params: P["params"]) {
 }
 
 export async function generateMetadata({ params }: Pick<P, "params">): Promise<Metadata> {
-  const { p, base } = await load(params);
-  return { title: p.seoTitle, description: p.seoDescription, alternates: { canonical: `${base}/produits/${p.slug}` }, openGraph: { title: p.seoTitle, description: p.seoDescription, images: p.images[0] ? [p.images[0].src] : [] } };
+  const { p, store } = await load(params);
+  return { title: p.seoTitle, description: p.seoDescription, alternates: { canonical: storeUrl(store, `/produits/${p.slug}`) }, openGraph: { title: p.seoTitle, description: p.seoDescription, images: p.images[0] ? [p.images[0].src] : [] } };
 }
 
 const WHY_ICONS: IconName[] = ["zap", "check", "sparkle", "shield", "star", "gift"];

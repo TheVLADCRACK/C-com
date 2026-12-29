@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { storeKey } from "@/lib/site";
 import { neonAuth } from "@/server/auth";
 
-const ROOT = (process.env.ROOT_DOMAIN ?? "localhost:3000").toLowerCase();
-const RESERVED = new Set(["app", "www", "admin", "api"]);
 // Fichiers de l'application installable de l'outil : publics (le navigateur les charge sans session), absents des boutiques.
 const PWA = /^\/(manifest\.webmanifest|sw\.js|offline\.html|icons\/.+)$/;
 
@@ -10,19 +9,16 @@ let authMw: ((req: NextRequest) => Promise<NextResponse>) | undefined;
 const auth = () => (authMw ??= neonAuth().middleware({ loginUrl: "/connexion", publicRoutes: ["/inscription", "/s"] }));
 
 /**
- * <boutique>.<domaine>/x → /s/<boutique>/x (public).
+ * Domaine d'une boutique, ou <boutique>.<domaine> : /x → /s/<boutique>/x (public). frontStore reconnaît les deux.
  * Outil : Neon Auth renouvelle ici la session expirée, car une page serveur n'a pas le droit d'écrire un cookie.
  * Les cookies renouvelés sont aussi passés à la requête, pour que la page lise la session à jour sans la réécrire.
  */
 export async function proxy(req: NextRequest) {
-  const host = (req.headers.get("host") ?? "").toLowerCase();
-  if (host.endsWith(`.${ROOT}`)) {
-    const sub = host.slice(0, -ROOT.length - 1);
-    if (/^[a-z0-9-]{2,40}$/.test(sub) && !RESERVED.has(sub)) {
-      const url = req.nextUrl.clone();
-      url.pathname = `/s/${sub}${url.pathname === "/" ? "" : url.pathname}`;
-      return NextResponse.rewrite(url);
-    }
+  const key = storeKey(req.headers.get("host"));
+  if (key) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/s/${key}${url.pathname === "/" ? "" : url.pathname}`;
+    return NextResponse.rewrite(url);
   }
 
   if (PWA.test(req.nextUrl.pathname)) return NextResponse.next();
@@ -46,4 +42,4 @@ export async function proxy(req: NextRequest) {
   return out;
 }
 
-export const config = { matcher: ["/((?!_next/|api/|favicon|stores/|tabula/|logo\\.svg|nerix).*)"] };
+export const config = { matcher: ["/((?!_next/|api/|favicon|tabula/|logo\\.svg|nerix).*)"] };

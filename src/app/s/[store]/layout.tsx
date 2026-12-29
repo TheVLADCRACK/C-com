@@ -8,6 +8,7 @@ import { PromoLayer } from "@/components/store/promo";
 import { SourceCapture } from "@/components/store/source";
 import { Tracking } from "@/components/store/tracking";
 import { COUNTRY } from "@/lib/countries";
+import { storeUrl } from "@/lib/site";
 import { isDark, themeVars } from "@/lib/tabula";
 import { frontCountries, frontPageLinks } from "@/server/front";
 import "@/styles/store.css";
@@ -16,6 +17,7 @@ import "@/styles/tabula.css";
 export async function generateMetadata({ params }: FrontParams): Promise<Metadata> {
   const { store, t, lang, country } = await loadFront(params);
   return {
+    metadataBase: new URL(new URL(storeUrl(store)).origin),
     title: { default: [store.name, store.tagline].filter(Boolean).join(" · "), template: `%s | ${store.name}` },
     description: `${store.name}${store.tagline && ` : ${store.tagline}`}. ${t("Livraison : {0}. Paiement à la livraison.", COUNTRY[country]![lang === "en" ? "en" : "name"])}`,
     icons: { icon: store.favicon, apple: store.logo },

@@ -39,7 +39,7 @@ describe("délai de livraison", () => {
 describe("modèles WhatsApp", () => {
   it("remplace les variables et garde les inconnues", async () => {
     const { waText } = await import("@/lib/wa");
-    const v = { prenom: "Awa", nom: "N.", numero: "EP-2026-000001", articles: "Lampe × 2", total: "20 000 FCFA", ville: "Douala", boutique: "Energy Plus" };
+    const v = { prenom: "Awa", nom: "N.", numero: "EP-2026-000001", articles: "Lampe × 2", total: "20 000 FCFA", ville: "Douala", boutique: "Ma Boutique" };
     expect(waText("Bonjour {prenom}, commande {numero} : {articles}, {total}, {x}", v)).toBe("Bonjour Awa, commande EP-2026-000001 : Lampe × 2, 20 000 FCFA, {x}");
   });
 });

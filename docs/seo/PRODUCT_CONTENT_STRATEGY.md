@@ -1,12 +1,12 @@
 # Stratégie de contenu des fiches produits
 
-> Statut : **proposé, à valider**. Dossiers de recherche : [docs/content/products/](../content/products/).
+> Statut : **proposé, à valider**.
 
 ## 1. Processus obligatoire avant rédaction
 
 1. **Identifier le produit exact** : marque, référence ou modèle, fournisseur, variantes réellement en stock. Sans référence identifiée, pas de fiche publiée.
 2. **Collecter les sources** : fiche technique du fournisseur, emballage (photo), notice, certificats, page officielle de la marque. Les revendeurs tiers ne valent que comme indice.
-3. **Remplir le dossier produit** (`docs/content/products/<produit>.md`) : faits confirmés (avec source), faits à confirmer, allégations interdites, questions clients.
+3. **Remplir le dossier produit**, hors du dépôt : faits confirmés (avec source), faits à confirmer, allégations interdites, questions clients.
 4. **Rédiger** la fiche à partir des seuls faits confirmés.
 5. **Relire** : chaque chiffre a une source ; aucune promesse de santé ou de résultat garanti ; prix et garanties conformes aux données du back-office.
 6. **Valider** : le propriétaire approuve, puis la fiche passe en statut `active`.

@@ -3,7 +3,7 @@ import { StorePill } from "@/components/platform/console-ui";
 import { Icon } from "@/components/ui/icons";
 import { can, entry } from "@/lib/access";
 import { nf } from "@/lib/format";
-import { storeHost } from "@/lib/site";
+import { storeHost, storeUrl } from "@/lib/site";
 import { requireStaff } from "@/server/auth";
 import { storeActivity } from "@/server/console";
 
@@ -23,7 +23,7 @@ export default async function Stores() {
           <article key={s.id} className="nx-storecard">
             <div className="top">
               <img src={s.logo} alt="" />
-              <div style={{ minWidth: 0, flex: 1 }}><strong style={{ fontSize: 16 }}>{s.name}</strong><div className="url">{storeHost(s.slug)}</div></div>
+              <div style={{ minWidth: 0, flex: 1 }}><strong style={{ fontSize: 16 }}>{s.name}</strong><div className="url">{storeHost(s)}</div></div>
               <StorePill status={s.status} />
             </div>
             <div className="stats">
@@ -34,7 +34,7 @@ export default async function Stores() {
             <div style={{ display: "flex", gap: 8 }}>
               <Link href={`/b/${s.slug}${entry(me, s.id) ?? ""}`} className="nx-btn dark sm">Gérer</Link>
               {can(me, "site", s.id) && <Link href={`/b/${s.slug}/editeur`} className="nx-btn sm"><Icon name="layout" size={14} /> Éditer le site</Link>}
-              <a href={`/s/${s.slug}`} target="_blank" rel="noopener" className="nx-btn sm icon" style={{ marginLeft: "auto" }} aria-label={`Voir le site ${s.name}`}><Icon name="external" size={14} /></a>
+              <a href={s.status === "active" ? storeUrl(s) : `/s/${s.slug}`} target="_blank" rel="noopener" className="nx-btn sm icon" style={{ marginLeft: "auto" }} aria-label={`Voir le site ${s.name}`}><Icon name="external" size={14} /></a>
             </div>
           </article>
         ))}

@@ -5,10 +5,10 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { one, q, tx } from "@/lib/db";
-import { env } from "@/lib/env";
 import { extraOf, missing } from "@/lib/checkout";
 import { type Cur, isFcfa, moneyIn, mobileOf } from "@/lib/countries";
 import { checkSignedValue, clientIpHash, randomToken, rateLimit, safeEqual, sha256 } from "@/lib/security";
+import { storeUrl } from "@/lib/site";
 import { FRONT_TAG } from "@/server/auth";
 import { frontCountries } from "@/server/front";
 import { currencyOf, visitorCountry, visitorT } from "@/server/lang";
@@ -126,12 +126,12 @@ export async function placeOrder(slug: string, input: z.input<typeof OrderIn>): 
 
   // La commande existe déjà : seule la relecture chez le prestataire la passera en « payée ».
   const url = await openPayment({ id: res.id, number: res.number, storeId: store.id, storeName: store.name, total: res.total, customer: { firstName: v.firstName, lastName: v.lastName, phone } },
-    v.payment as "mobile_money" | "card", v.payCountry, confirmationUrl(store.slug, res.number, token));
+    v.payment as "mobile_money" | "card", v.payCountry, confirmationUrl(store, res.number, token));
   after(() => maintain());
   return url ? { ...summary, payment: { method: v.payment as "mobile_money" | "card", gatewayUrl: url } } : { ...summary, payment: { method: "cod" }, payLater: true };
 }
 
-const confirmationUrl = (slug: string, number: string, token: string) => `${env().APP_URL.replace(/\/$/, "")}/s/${slug}/commande/confirmation/${number}?t=${token}`;
+const confirmationUrl = (store: Parameters<typeof storeUrl>[0], number: string, token: string) => storeUrl(store, `/commande/confirmation/${number}?t=${token}`);
 
 /** Reprend un paiement non abouti : rouvre la page encore valable, sinon en ouvre une autre (chez un autre prestataire si possible). */
 export async function retryPayment(slug: string, number: string, token: string): Promise<{ url?: string; paid?: boolean; error?: string }> {
@@ -148,7 +148,7 @@ export async function retryPayment(slug: string, number: string, token: string):
   const status = last?.status === "PENDING" ? await reconcilePayment(last.id).catch(() => "PENDING") : last?.status;
   if (status === "COMPLETED") return { paid: true };
   if (status === "PENDING" && last?.gateway_url) return { url: last.gateway_url };
-  const url = await openPayment({ id: o.id, number, storeId: store.id, storeName: store.name, total: o.total, customer: o.customer }, o.payment_method, last?.country ?? "CM", confirmationUrl(store.slug, number, token));
+  const url = await openPayment({ id: o.id, number, storeId: store.id, storeName: store.name, total: o.total, customer: o.customer }, o.payment_method, last?.country ?? "CM", confirmationUrl(store, number, token));
   return url ? { url } : { error: t("Le paiement en ligne est indisponible. Votre commande est gardée : vous réglerez à la livraison.") };
 }
 

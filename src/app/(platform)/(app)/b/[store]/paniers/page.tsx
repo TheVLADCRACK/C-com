@@ -65,7 +65,7 @@ export default async function Carts({ params }: StoreParams) {
             {alerts.map((a) => { const back = (stock.get(a.sku) ?? 0) > 0, name = a.title === "Standard" ? a.name : `${a.name} · ${a.title}`; return (
               <tr key={a.id}><td><strong>{name}</strong></td><td className="mono">{displayPhone(a.phone)}</td><td className="muted">{when(a.created_at.toISOString())}</td>
                 <td><span className={`nx-pill ${a.contacted_at ? "ok" : back ? "wait" : "off"}`}>{a.contacted_at ? "Prévenu" : back ? "De retour, à prévenir" : "Encore épuisé"}</span></td>
-                <td>{back && !a.contacted_at && <AlertButton storeSlug={store.slug} id={a.id} label={`Prévenir ${displayPhone(a.phone)}`} href={waLink(a.phone, `Bonjour, ${name} est de retour chez ${store.name}. Commandez ici : ${storeUrl(store.slug, `/produits/${a.slug}`)}`)} />}</td></tr>
+                <td>{back && !a.contacted_at && <AlertButton storeSlug={store.slug} id={a.id} label={`Prévenir ${displayPhone(a.phone)}`} href={waLink(a.phone, `Bonjour, ${name} est de retour chez ${store.name}. Commandez ici : ${storeUrl(store, `/produits/${a.slug}`)}`)} />}</td></tr>
             ); })}
           </tbody>
         </table></div></div>

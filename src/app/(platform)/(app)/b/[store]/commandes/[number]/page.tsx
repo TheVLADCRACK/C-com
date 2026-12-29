@@ -36,7 +36,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
   const confirmWa = o.customer.phone ? waLink(o.customer.phone, waText(store.settings.wa.confirm, vars)) : null;
   const shipWa = waLink(o.customer.phone, waText(store.settings.wa.ship, vars));
   const doneWa = waLink(o.customer.phone, waText(store.settings.wa.delivered, vars));
-  const askReview = reviewable.some((r) => !r.done) ? waLink(o.customer.phone, waText(store.settings.wa.review, { ...vars, lien: storeUrl(store.slug, `/avis/${o.number}?t=${signValue(`avis:${store.id}:${o.number}`)}`) })) : null;
+  const askReview = reviewable.some((r) => !r.done) ? waLink(o.customer.phone, waText(store.settings.wa.review, { ...vars, lien: storeUrl(store, `/avis/${o.number}?t=${signValue(`avis:${store.id}:${o.number}`)}`) })) : null;
   // Livrée : coût réel des lots sortis. Pas encore livrée : estimation au dernier achat.
   const { cost: out } = stockBook(orders, books);
   const cost = o.lines.reduce((s, l) => { const lot = lotFor(books, l.sku, l.name); return s + (out.get(l) ?? (lot ? unitCost(lot) * l.quantity : 0)); }, 0);

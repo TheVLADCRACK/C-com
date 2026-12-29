@@ -37,10 +37,12 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
   const nums = Array.from({ length: pages }, (_, i) => i + 1);
   const grid = (
     <>
-      <section className="sf-shophero sf-ct" aria-hidden="true">
-        {store.heroImage && <div className="bg" style={{ backgroundImage: `url(${store.heroImage})` }} />}
-        <div className="giant">Shop</div>
-      </section>
+      {store.heroImage && (
+        <section className="sf-shophero sf-ct" aria-hidden="true">
+          <div className="bg" style={{ backgroundImage: `url(${store.heroImage})` }} />
+          <div className="giant">Shop</div>
+        </section>
+      )}
       <div className="sf-wrap">
         <div className="sf-shopbar">
           <h1 className="sf-t sf-ct">{cat ? cat.name : t("Tout ce qu'il vous faut")}</h1>

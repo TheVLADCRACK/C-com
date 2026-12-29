@@ -40,7 +40,7 @@ Chaque catégorie indexable a : un H1, un texte d'introduction utile (80 à 150 
 
 ## 6. Blog
 
-Stratégie détaillée dans [BLOG_CONTENT_STRATEGY.md](BLOG_CONTENT_STRATEGY.md). 9 premiers brouillons (3 par produit) dans [docs/content/blog-drafts/](../content/blog-drafts/).
+Stratégie détaillée dans [BLOG_CONTENT_STRATEGY.md](BLOG_CONTENT_STRATEGY.md). 9 premiers brouillons (3 par produit) dans l'outil (Articles).
 
 ## 7. Maillage interne
 

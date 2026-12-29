@@ -18,12 +18,12 @@ export default async function NewStore() {
     <>
       <div className="nx-head">
         <Link href="/boutiques" className="nx-btn icon" aria-label="Retour"><Icon name="arrowLeft" size={16} /></Link>
-        <div><h1>Créer une boutique</h1><p>Elle reste en brouillon, invisible au public, jusqu'à ce que vous la mettiez en ligne.</p></div>
+        <div><h1>Créer une boutique</h1><p>Elle reste en brouillon, invisible au public, jusqu'à ce que vous la mettiez en ligne. Son adresse marche tout de suite ; vous pourrez lui relier un domaine dans ses paramètres.</p></div>
       </div>
       <section className="nx-panel" style={{ maxWidth: 760 }}>
         <div className="nx-card" style={{ paddingTop: 24 }}>
           <ActionForm action={createStore} submit="Créer la boutique" className="nx-grid roomy">
-            <SlugFields label="Nom de la boutique" name="name" before="" after={`.${rootDomain}`} max={40} glue="" />
+            <SlugFields label="Nom de la boutique" name="name" before={`${rootDomain}/s/`} after="" max={40} glue="" />
             <fieldset className="nx-rights"><legend>Point de départ</legend>{radio("model", MODELS)}</fieldset>
             <fieldset className="nx-rights"><legend>Thème</legend>
               <div className="nx-themes">{THEMES.map((t, i) => <label key={t.id}><input type="radio" name="theme" value={t.id} defaultChecked={i === 0} /><img src={`/tabula/thumbs/${t.home[0]}.webp`} alt="" loading="lazy" /><b>{t.label}</b><small>{t.detail}</small></label>)}</div>

@@ -16,7 +16,7 @@ import { availability } from "./stock";
 
 export type Lists = { chargeCategories: string[]; paymentMethods: string[]; couriers: string[]; adPlatforms: string[]; cancelReasons: string[]; lossReasons: string[] };
 export type WaTemplates = { confirm: string; ship: string; delivered: string; cart: string; review: string };
-export type StoreSettings = { eurRate: number; taxRate: number; lowStock: number; withdrawRate: number; stateTax: number; cartDelay: number; wa: WaTemplates; productPage: ProductPage; checkout: Checkout; /** Pays livrés, le premier est celui par défaut. */ countries: string[]; /** Bouton FR / EN sur la boutique. */ english: boolean; lists: Lists };
+export type StoreSettings = { eurRate: number; taxRate: number; lowStock: number; withdrawRate: number; stateTax: number; cartDelay: number; wa: WaTemplates; productPage: ProductPage; checkout: Checkout; /** Pays livrés, le premier est celui par défaut. */ countries: string[]; /** Bouton FR / EN sur la boutique. */ english: boolean; /** Domaine propre à la boutique, sans https ni www. Vide : adresse d'origine. */ domain: string; lists: Lists };
 export type StoreFull = Store & { settings: StoreSettings };
 
 type StoreRow = { id: string; slug: string; name: string; tagline: string; status: Store["status"]; logo: string; favicon: string; hero_image: string | null; theme: StoreTheme; sections: Section[]; contact: Partial<Store["contact"]>; social: Partial<Store["social"]>; tracking: Partial<Store["tracking"]>; settings: Partial<StoreSettings>; currency: "XAF"; created_at: Date };
@@ -59,7 +59,7 @@ const toStore = (r: StoreRow): StoreFull => ({
     eurRate: Number(r.settings.eurRate ?? 656), taxRate: Number(r.settings.taxRate ?? 0.25), lowStock: Number(r.settings.lowStock ?? 5),
     withdrawRate: Number(r.settings.withdrawRate ?? 0.01), stateTax: Number(r.settings.stateTax ?? 54), cartDelay: Number(r.settings.cartDelay ?? 30),
     wa: { ...DEFAULT_WA, ...r.settings.wa }, productPage: withDefaults(r.settings.productPage), checkout: withCheckout(r.settings.checkout),
-    countries: r.settings.countries?.filter(isCountry).length ? r.settings.countries.filter(isCountry) : ["CM"], english: r.settings.english ?? true, lists: { ...DEFAULT_LISTS, ...r.settings.lists },
+    countries: r.settings.countries?.filter(isCountry).length ? r.settings.countries.filter(isCountry) : ["CM"], english: r.settings.english ?? true, domain: r.settings.domain ?? "", lists: { ...DEFAULT_LISTS, ...r.settings.lists },
   },
 });
 

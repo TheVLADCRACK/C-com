@@ -6,21 +6,36 @@ Le même code tourne sur Vercel (version 1) et sur Hostinger Node.js (version 2)
 
 1. **Régler les paiements KPay en attente** : la nouvelle version ne sait plus les relire.
 2. Créer un instantané de la base dans Neon.
-3. Renseigner les variables de `.env.example` chez l'hébergeur, dont `ADMIN_EMAILS`, `ROOT_DOMAIN`, `APP_URL` et `CRON_SECRET`.
+3. Renseigner les variables de `.env.example` chez l'hébergeur, dont `ADMIN_EMAILS`, `APP_URL` et `CRON_SECRET`.
 4. Appliquer les migrations : `npm run db:migrate`. Elles ajoutent des tables et des colonnes ; à faire **avant** de publier le code.
 5. Publier, puis rendre leurs droits aux membres existants dans Équipe : seul le propriétaire en a au départ.
 
-## Domaine
+## Adresses des boutiques
 
-`ROOT_DOMAIN` est le domaine de l'outil (en production `c-com.nerix.site`, avec `APP_URL=https://c-com.nerix.site`) ; chaque boutique est à `<boutique>.<ROOT_DOMAIN>`. Il faut un enregistrement et un certificat génériques (`*.<ROOT_DOMAIN>`).
+`APP_URL` donne l'adresse de l'outil (`https://c-com.nerix.site`). Elle est lue **à la construction** : après un changement, reconstruire. `ROOT_DOMAIN` n'est utile que si l'hôte diffère de celui d'`APP_URL`.
+
+| Adresse | Mise en place |
+| --- | --- |
+| `c-com.nerix.site/s/<boutique>` | Aucune : elle marche dès la création de la boutique et continue de marcher ensuite |
+| Domaine ou sous-domaine (`maboutique.com`, `boutique.nerix.site`) | 1. L'ajouter comme domaine associé (alias) au site `c-com.nerix.site` chez Hostinger, avec son certificat. 2. Dans l'outil : boutique, Paramètres, « Domaine de la boutique » |
+
+L'outil n'enregistre un domaine que s'il ouvre déjà C-com en https (il lit `/api/health`). Dès lors, tous les liens l'utilisent : plan du site, adresse canonique, campagnes, relances, demandes d'avis, retour de paiement. Un domaine ne sert qu'à une boutique, et n'ouvre jamais l'outil.
+
+`<boutique>.<hôte de l'outil>` est reconnu aussi, si le DNS et le certificat existent. Un certificat générique (`*.c-com.nerix.site`) n'a pas été vérifié chez Hostinger.
+
+Une boutique sans domaine partage l'origine de l'outil : ne lui installer un conteneur Google Tag Manager que si l'on maîtrise tout son contenu, ou lui donner son propre domaine.
 
 ## Changer le nom de la base Neon
 
-Essayé sur la branche de test : le nom figure dans `DATABASE_URL` **et** dans `NEON_AUTH_BASE_URL` (`…/<base>/auth`). Dès le renommage, l'ancien nom ne répond plus : changer les deux variables chez l'hébergeur et redéployer aussitôt.
+Fait le 29 décembre 2026 (`ccom`). Le nom figure dans `DATABASE_URL` **et** dans `NEON_AUTH_BASE_URL` (`…/<base>/auth`). Trois effets :
+
+1. L'ancien nom cesse de répondre aussitôt : changer les deux variables chez l'hébergeur et redéployer.
+2. Neon détache la gestion de l'authentification (comptes intacts). La réactiver sur la même base la rattache, sans toucher aux comptes ni aux réglages.
+3. Vérifier que l'adresse de l'outil est dans les domaines de confiance de Neon Auth, sinon la connexion est refusée (« Invalid origin »).
 
 ## Hostinger
 
-Node.js 22 ou plus. Construction : `npm ci && npm run build`. Démarrage : `npm start`. Vérifier avec le support que l'offre accepte un certificat générique avant de basculer le domaine.
+Node.js 22 ou plus. Construction : `npm ci && npm run build`. Démarrage : `npm start`.
 
 ## Fonctionnement en continu
 

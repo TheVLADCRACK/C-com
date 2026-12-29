@@ -7,6 +7,7 @@ import { one, q, tx } from "@/lib/db";
 import { isCountry, mobileOf } from "@/lib/countries";
 import { normalizeCmPhone } from "@/lib/format";
 import { validIds } from "@/lib/pixels";
+import { DOMAIN, isLocal, storeKey } from "@/lib/site";
 import { ALERTS } from "@/lib/telegram";
 import { audit } from "@/server/auth";
 import { refreshStore as refresh, storeCtx as ctx } from "@/server/guard";
@@ -55,6 +56,27 @@ export async function saveStoreSettings(storeSlug: string, _: ActionResult | und
   if (v.status !== store.status) await alertTeam(ALERTS.store(v.name, v.status === "active" ? "mise en ligne" : "retirée du public", staff.name));
   refresh(store.slug);
   return { ok: true, message: "Paramètres enregistrés." };
+}
+
+const DomainIn = z.object({ domain: z.string().max(100).regex(DOMAIN).or(z.literal("")) }).strict();
+
+/** Relie un domaine à la boutique (ou le retire). Enregistré seulement s'il ouvre déjà C-com : aucun lien public ne peut casser. */
+export async function setStoreDomain(storeSlug: string, _: ActionResult | undefined, f: FormData): Promise<ActionResult> {
+  const { staff, store } = await ctx(storeSlug, "stores.create");
+  const d = DomainIn.safeParse({ domain: get(f, "domain").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/^www\./, "") });
+  if (!d.success) return fail("Domaine invalide. Exemple : maboutique.com ou boutique.nerix.site.");
+  const { domain } = d.data;
+  if (domain) {
+    const key = storeKey(domain);
+    if (key !== domain && key !== store.slug) return fail("Ce domaine est celui de l'outil ou d'une autre boutique.");
+    if (await one("SELECT 1 FROM ecom.stores WHERE settings->>'domain' = $1 AND id <> $2", [domain, store.id])) return fail("Ce domaine est déjà relié à une autre boutique.");
+    const live = isLocal || (await fetch(`https://${domain}/api/health`, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000) }).then((r) => r.json()).then((r: { app?: string } | null) => r?.app === "c-com").catch(() => false));
+    if (!live) return fail(`https://${domain} n'ouvre pas encore C-com. Ajoutez ce domaine au site chez l'hébergeur, attendez son certificat, puis réessayez.`);
+  }
+  await q("UPDATE ecom.stores SET settings = settings || $2 WHERE id = $1", [store.id, { domain }]);
+  await audit(staff, store.id, domain ? "Domaine relié" : "Domaine retiré", domain || store.settings.domain);
+  refresh(store.slug);
+  return { ok: true, message: domain ? "Domaine relié. Tous les liens de la boutique l'utilisent." : "Domaine retiré. La boutique reprend son adresse d'origine." };
 }
 
 /** Logo : image déjà envoyée et ré-encodée par uploadImage, URL de notre stockage uniquement. */

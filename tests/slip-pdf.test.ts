@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { slipPdf } from "../src/lib/slip-pdf";
 
 const slip = {
-  store: "Energy Plus",
+  store: "Ma Boutique",
   number: "EP-2026-123456",
   placedAt: "2026-11-14T10:00:00Z",
   lines: [{ name: "MosqitoShot, lampe (anti-moustiques)", variant: "Standard", quantity: 2, unitPrice: 10000 }],
@@ -10,7 +10,7 @@ const slip = {
   shipping: 0,
   total: 20000,
   paid: false,
-  trackUrl: "energyplus.ecom.nerix.site/suivi-commande",
+  trackUrl: "c-com.nerix.site/s/maboutique/suivi-commande",
 };
 
 describe("slipPdf", () => {
@@ -49,7 +49,7 @@ describe("exports du compte de résultat", () => {
     expect(csv).toContain("'=HYPERLINK(1)");
   });
   it("PDF valide (xref cohérente)", () => {
-    const s = String.fromCharCode(...reportPdf("Energy Plus", "Compte de résultat 2026", [row], { ...row, label: "Total" }));
+    const s = String.fromCharCode(...reportPdf("Ma Boutique", "Compte de résultat 2026", [row], { ...row, label: "Total" }));
     const start = Number(s.match(/startxref\n(\d+)/)![1]);
     expect(s.slice(start, start + 4)).toBe("xref");
   });

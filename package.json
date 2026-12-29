@@ -13,10 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "tabula": "node scripts/tabula-build.mjs",
-    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
-    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
-    "media:import": "node --env-file=.env.local scripts/import-media.mjs",
-    "db:import": "node --env-file=.env.local scripts/import-data.mjs"
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
     "@neon/auth": "0.8.2",

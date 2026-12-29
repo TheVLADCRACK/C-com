@@ -99,7 +99,8 @@
 .sf-shophero .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .sf-shophero .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--night) 25%, transparent), color-mix(in srgb, var(--night) 55%, transparent)); }
 .sf-shophero .giant { position: absolute; left: 0; right: 0; bottom: -0.16em; text-align: center; font-family: var(--font-sans), sans-serif; font-weight: 600; letter-spacing: -0.06em; color: #fff; font-size: clamp(120px, 24vw, 300px); line-height: 1; pointer-events: none; }
-.sf-shopbar { position: relative; z-index: 2; margin-top: -58px; border-radius: 18px 18px 0 0; padding: 18px 22px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--glass-strong); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--glass-line); border-bottom: 0; }
+.sf-shophero + .sf-wrap .sf-shopbar { margin-top: -58px; }
+.sf-shopbar { position: relative; z-index: 2; margin-top: 24px; border-radius: 18px 18px 0 0; padding: 18px 22px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--glass-strong); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--glass-line); border-bottom: 0; }
 .sf-shopbar h1 { font-size: clamp(20px, 2.4vw, 26px); }
 .sf-shopbar form { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 1; max-width: 430px; min-width: 240px; padding: 4px 4px 4px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); }
 .sf-shopbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; height: 36px; }
@@ -343,7 +344,8 @@
   .sf-trust div + div { border-left: 0; border-top: 1px solid var(--line); }
   .sf-cats { grid-template-columns: 1fr; }
   .sf-cat:nth-child(even) { margin-top: 0; }
-  .sf-shopbar { border-radius: 18px; margin-top: -44px; }
+  .sf-shopbar { border-radius: 18px; }
+  .sf-shophero + .sf-wrap .sf-shopbar { margin-top: -44px; }
   .sf-shopbar form { margin-left: 0; max-width: none; }
   .sf-band form { max-width: none; }
   .sf-sticky { display: flex; }

@@ -70,7 +70,7 @@ export default async function Campaigns({ params, searchParams }: StoreParams & 
         </div>
       </section>
       <div className="nx-grid form">
-        <section className="nx-panel"><header><span className="nx-label">Nouvelle campagne</span></header><CampaignForm storeSlug={store.slug} platforms={lists.adPlatforms} products={products.map(({ slug, name }) => ({ slug, name }))} eurRate={books.eurRate} storeUrl={storeUrl(store.slug)} /></section>
+        <section className="nx-panel"><header><span className="nx-label">Nouvelle campagne</span></header><CampaignForm storeSlug={store.slug} platforms={lists.adPlatforms} products={products.map(({ slug, name }) => ({ slug, name }))} eurRate={books.eurRate} storeUrl={storeUrl(store)} /></section>
         <section className="nx-panel"><header><span className="nx-label">Pixels de suivi</span></header><PixelsForm storeSlug={store.slug} initial={store.tracking} /></section>
       </div>
     </>

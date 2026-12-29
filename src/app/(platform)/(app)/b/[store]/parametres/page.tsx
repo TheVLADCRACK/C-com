@@ -1,14 +1,15 @@
 import { ActionForm } from "@/components/platform/action-form";
 import { LogoUpload } from "@/components/platform/image-upload";
 import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
+import { can } from "@/lib/access";
 import { displayPhone } from "@/lib/format";
-import { storeHost } from "@/lib/site";
-import { saveStoreSettings } from "@/server/actions/settings";
+import { rootDomain, storeHost, storeUrl } from "@/lib/site";
+import { saveStoreSettings, setStoreDomain } from "@/server/actions/settings";
 
 export const metadata = { title: "Paramètres de la boutique" };
 
 export default async function StoreSettings({ params }: StoreParams) {
-  const { store, books, lists } = await loadStore(params, "reglages");
+  const { staff, store, books, lists } = await loadStore(params, "reglages");
   const c = store.contact;
   return (
     <>
@@ -22,7 +23,7 @@ export default async function StoreSettings({ params }: StoreParams) {
               <label className="nx-field"><span>Slogan</span><input className="nx-input" name="tagline" defaultValue={store.tagline} maxLength={120} /></label>
               <label className="nx-field"><span>Statut</span><select className="nx-select" name="status" defaultValue={store.status}><option value="active">En ligne</option><option value="draft">Brouillon (invisible au public)</option></select></label>
               <label className="nx-check"><input type="checkbox" name="english" defaultChecked={store.settings.english} /> Bouton français / anglais sur la boutique</label>
-              <div className="nx-field"><span>Adresse</span><span className="mono" style={{ color: "var(--nx-accent)" }}>{storeHost(store.slug)}</span></div>
+              <div className="nx-field"><span>Adresse</span><a className="mono" style={{ color: "var(--nx-accent)", overflowWrap: "anywhere" }} href={store.status === "active" ? storeUrl(store) : `/s/${store.slug}`} target="_blank" rel="noopener">{storeHost(store)}</a></div>
             </div>
           </section>
           <section className="nx-panel">
@@ -69,6 +70,17 @@ export default async function StoreSettings({ params }: StoreParams) {
             <header><span className="nx-label">Logo et favicon</span></header>
             <div className="nx-card"><LogoUpload storeSlug={store.slug} logo={store.logo} /></div>
           </section>
+          {can(staff, "console", store.id) && (
+            <section className="nx-panel">
+              <header><span className="nx-label">Domaine de la boutique</span></header>
+              <div className="nx-card">
+                <ActionForm action={setStoreDomain.bind(null, store.slug)} submit="Relier">
+                  <label className="nx-field"><span>Domaine ou sous-domaine</span><input className="nx-input mono" name="domain" defaultValue={store.settings.domain} maxLength={120} placeholder="maboutique.com" autoCapitalize="none" spellCheck={false} />
+                    <small>Facultatif. Ajoutez-le d'abord au site chez l'hébergeur, avec son certificat. Laissez vide pour revenir à {rootDomain}/s/{store.slug}, qui continue de marcher dans tous les cas.</small></label>
+                </ActionForm>
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </>

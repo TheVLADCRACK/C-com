@@ -11,8 +11,8 @@ const security = [
 
 const config: NextConfig = {
   poweredByHeader: false,
-  // Nom de domaine public, affiché aussi côté navigateur (src/lib/site.ts).
-  env: { ROOT_DOMAIN: process.env.ROOT_DOMAIN || "localhost:3000" },
+  // Hôte de l'outil, connu aussi du navigateur (src/lib/site.ts) : celui d'APP_URL, sauf si ROOT_DOMAIN est donné.
+  env: { ROOT_DOMAIN: process.env.ROOT_DOMAIN || (process.env.APP_URL ? new URL(process.env.APP_URL).host : "localhost:3000") },
   // Bibliothèque de sections lue sur le disque au rendu : à embarquer dans la fonction.
   outputFileTracingIncludes: { "/**": ["./src/tabula/library.json"] },
   // Images envoyées depuis l'admin (10 Mo maximum, vérifiées côté serveur).

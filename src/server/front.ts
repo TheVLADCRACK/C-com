@@ -18,7 +18,8 @@ const kept = <A extends unknown[], R>(name: string, read: (...a: A) => Promise<R
 const stores = kept("boutiques", () => repo.listStores());
 const pages = kept("pages", (storeId: string) => repo.getPages(storeId));
 
-export const frontStore = async (slug: string) => (await stores()).find((s) => s.slug === slug) ?? null;
+/** Boutique par son nom court ou par son domaine (qui contient un point : aucun risque de confusion). */
+export const frontStore = async (key: string) => (await stores()).find((s) => s.slug === key || (key.includes(".") && s.settings.domain === key)) ?? null;
 export const frontPage = async (storeId: string, slug: string) => (await pages(storeId)).find((p) => p.slug === slug) ?? null;
 export const frontCatalog = kept("catalogue", (storeId: string) => repo.getCatalog(storeId));
 export const frontPosts = kept("articles", (storeId: string) => repo.getPosts(storeId));

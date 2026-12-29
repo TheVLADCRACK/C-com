@@ -32,9 +32,9 @@ export const countErrors = async () => Number((await one<{ n: string }>("SELECT 
 export type AppError = { fingerprint: string; source: string; message: string; path: string; count: number; first_at: Date; last_at: Date; resolved_at: Date | null };
 export const listErrors = (resolved: boolean) => q<AppError>(`SELECT * FROM ecom.app_errors WHERE resolved_at IS ${resolved ? "NOT NULL" : "NULL"} ORDER BY last_at DESC LIMIT 100`);
 
-export type StoreActivity = { id: string; slug: string; name: string; logo: string; status: string; products: number; today: number; pending: number; orders30: number; revenue30: number; visitors: number };
+export type StoreActivity = { id: string; slug: string; name: string; logo: string; status: string; products: number; today: number; pending: number; orders30: number; revenue30: number; visitors: number; settings: { domain: string } };
 export async function storeActivity(ids: string[] | null): Promise<StoreActivity[]> {
-  return (await q<Record<keyof StoreActivity, string>>(`SELECT s.id, s.slug, s.name, s.logo, s.status,
+  return (await q<Record<Exclude<keyof StoreActivity, "settings">, string> & { domain: string }>(`SELECT s.id, s.slug, s.name, s.logo, s.status, coalesce(s.settings->>'domain', '') domain,
       (SELECT count(*) FROM ecom.products p WHERE p.store_id = s.id AND p.status = 'active') products,
       count(o.id) FILTER (WHERE (o.placed_at AT TIME ZONE 'Africa/Douala')::date = (now() AT TIME ZONE 'Africa/Douala')::date) today,
       count(o.id) FILTER (WHERE o.status = 'pending') pending,
@@ -43,7 +43,7 @@ export async function storeActivity(ids: string[] | null): Promise<StoreActivity
       (SELECT count(DISTINCT visitor) FROM ecom.visits v WHERE v.store_id = s.id AND v.at > now() - interval '24 hours') visitors
     FROM ecom.stores s LEFT JOIN ecom.orders o ON o.store_id = s.id AND NOT o.archived
     WHERE s.status <> 'archived' AND ($1::uuid[] IS NULL OR s.id = ANY($1)) GROUP BY s.id ORDER BY s.created_at`, [ids]))
-    .map((r) => ({ ...r, products: Number(r.products), today: Number(r.today), pending: Number(r.pending), orders30: Number(r.orders30), revenue30: Number(r.revenue30), visitors: Number(r.visitors) }));
+    .map(({ domain, ...r }) => ({ ...r, settings: { domain }, products: Number(r.products), today: Number(r.today), pending: Number(r.pending), orders30: Number(r.orders30), revenue30: Number(r.revenue30), visitors: Number(r.visitors) }));
 }
 
 export type PaymentRow = { id: string; number: string; store: string; slug: string; provider: string; method: string; country: string; amount: number; status: string; error: string | null; created_at: Date };

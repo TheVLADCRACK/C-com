@@ -12,5 +12,4 @@
 | [SECURITE.md](SECURITE.md) | Accès, contrôles, risques restants |
 | [DEPLOIEMENT.md](DEPLOIEMENT.md) | Vercel, Hostinger, tâches de fond, migrations, tests |
 | [RECETTE.md](RECETTE.md) | Essai complet d'une boutique : vérifié, corrigé, non testé |
-| [ERP_MAPPING.md](ERP_MAPPING.md) | Correspondance avec le classeur d'origine |
-| [seo/](seo/), [content/](content/) | Référencement et textes sources |
+| [seo/](seo/) | Référencement |

@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { EditorMessage, PreviewMessage } from "@/components/store/sections";
 import { Icon } from "@/components/ui/icons";
-import { storeHost } from "@/lib/site";
 import { at, buildTheme, duplicate, edit, PALETTES, personalize, type TabulaBlock, toReview, type TNode, type Typo, typoOf } from "@/lib/tabula";
 import { addNode, blankSection, ELEMENTS, GROUNDS, moveNode, swapClass } from "@/lib/elements";
 import { part, TEMPLATES } from "@/lib/templates";
@@ -138,7 +137,7 @@ export function StoreEditor({ page, pages, live, initial, contact, cats, library
         <span className="end">
           {msg && <small role={msg.ok ? "status" : "alert"} style={{ color: `var(--nx-${msg.ok ? "green" : "red"})` }}>{msg.text}</small>}
           {review.length > 0 && <button type="button" className="nx-btn sm" onClick={() => select(review.find((r) => r.id !== pick?.id || r.path !== pick.path) ?? review[0]!)}>{review.length} texte{review.length > 1 ? "s" : ""} d'exemple</button>}
-          {preview !== null && !["_introuvable", "_confirmation"].includes(page) && <a className="nx-btn icon" href={`/s/${slug}${preview}`} target="_blank" rel="noopener" aria-label={`Ouvrir ${storeHost(slug)}`}><Icon name="external" size={16} /></a>}
+          {preview !== null && !["_introuvable", "_confirmation"].includes(page) && <a className="nx-btn icon" href={`/s/${slug}${preview}`} target="_blank" rel="noopener" aria-label="Ouvrir la page"><Icon name="external" size={16} /></a>}
           <button type="button" className="nx-btn dark" disabled={!dirty || busy} onClick={publish}>{busy ? "Enregistrement…" : live ? "Publier" : "Enregistrer"}</button>
         </span>
       </header>

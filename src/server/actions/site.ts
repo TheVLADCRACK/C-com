@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { starterPages } from "@/data/pages";
 import { one, q, tx } from "@/lib/db";
+import { RESERVED } from "@/lib/site";
 import { personalize } from "@/lib/tabula";
 import { ALERTS } from "@/lib/telegram";
 import { isTemplate, TEMPLATES, templateError } from "@/lib/templates";
@@ -78,7 +79,6 @@ export async function deletePage(storeSlug: string, slug: string): Promise<void>
 const FALSE_CLAIMS = new Set(["maison-resultats", "page-a-propos-5", "page-a-propos-6", "page-contact-3", "page-contact-4"]);
 /** Pages livrées avec un modèle Tabula : [modèle, adresse, titre]. */
 const FIXED: [string, string, string][] = [["a-propos", "a-propos", "À propos"], ["contact", "_contact", TEMPLATES._contact!.label], ["blog", "_blog", TEMPLATES._blog!.label], ["erreur", "_introuvable", TEMPLATES._introuvable!.label]];
-const RESERVED = ["app", "www", "admin", "api"];
 const NewStore = z.object({
   name: z.string().trim().min(2).max(60), slug: z.string().regex(/^[a-z0-9-]{2,40}$/).refine((s) => !RESERVED.includes(s)),
   theme: z.enum(THEMES.map((t) => t.id) as [string, ...string[]]), model: z.enum(["complet", "essentiel", "vide"]),

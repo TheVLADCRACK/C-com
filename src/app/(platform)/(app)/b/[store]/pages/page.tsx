@@ -40,7 +40,7 @@ export default async function Pages({ params }: StoreParams) {
         <div className="nx-grid" style={{ alignContent: "start" }}>
         <section className="nx-panel">
           <header><span className="nx-label">Nouvelle page</span></header>
-          <div className="nx-card"><ActionForm action={createPage.bind(null, store.slug)} submit="Créer et composer"><SlugFields label="Titre" name="title" before={`${storeHost(store.slug)}/`} after="" max={60} glue="-" /></ActionForm></div>
+          <div className="nx-card"><ActionForm action={createPage.bind(null, store.slug)} submit="Créer et composer"><SlugFields label="Titre" name="title" before={`${storeHost(store)}/`} after="" max={60} glue="-" /></ActionForm></div>
         </section>
         <section className="nx-panel">
           <header><span className="nx-label">Pages de vente</span></header>

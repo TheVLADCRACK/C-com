@@ -39,7 +39,7 @@ export default async function Settings() {
           <div className="nx-card nx-grid">
             <dl className="nx-dl">
               <dt>Domaine</dt><dd className="mono">{rootDomain}</dd>
-              <dt>Boutiques</dt><dd className="mono">nom.{rootDomain}</dd>
+              <dt>Boutiques</dt><dd className="mono">{rootDomain}/s/nom, ou leur propre domaine</dd>
               <dt>Contact</dt><dd>{env().CONTACT_EMAIL}</dd>
               <dt>Fuseau</dt><dd>Afrique/Douala (UTC+1)</dd>
               <dt>Devise</dt><dd>Franc CFA (XAF)</dd>

@@ -4,7 +4,7 @@ import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon } from "@/components/ui/icons";
 import { dateFr } from "@/lib/format";
 
-export const generateMetadata = async ({ params }: FrontParams) => { const { t } = await loadFront(params); return { title: t("Conseils et guides"), description: t("Guides pratiques : énergie, maison, soins. Des réponses vérifiées, sans promesse exagérée.") }; };
+export const generateMetadata = async ({ params }: FrontParams) => { const { t } = await loadFront(params); return { title: t("Conseils et guides"), description: t("Guides pratiques et conseils pour bien choisir.") }; };
 
 export default async function Blog({ params, searchParams }: FrontParams & { searchParams: Promise<Live> }) {
   const ctx = await loadFront(params), { base, posts, t, lang } = ctx;

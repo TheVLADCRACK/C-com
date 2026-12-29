@@ -3,7 +3,6 @@ paths:
   - "src/app/**"
   - "src/components/store/**"
   - "src/data/**"
-  - "docs/content/**"
 ---
 # SEO et contenu
 

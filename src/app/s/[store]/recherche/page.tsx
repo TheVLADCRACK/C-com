@@ -19,7 +19,7 @@ export default async function Search({ params, searchParams }: FrontParams & { s
         <h1 className="sf-h sf-ct">{t("Recherche")}</h1>
         <form role="search" style={{ display: "flex", gap: 8, margin: "20px 0 28px", maxWidth: 560 }}>
           <label className="sr-only" htmlFor="q">{t("Rechercher un produit")}</label>
-          <input id="q" className="sf-input" name="q" defaultValue={q} placeholder={t("Powerbank, lampe, sérum…")} autoFocus />
+          <input id="q" className="sf-input" name="q" defaultValue={q} placeholder={t("Nom d'un produit, marque…")} autoFocus />
           <button className="sf-btn primary" type="submit">{t("Rechercher")}</button>
         </form>
         {q && <p className="sf-muted" style={{ marginBottom: 18 }}>{t("{0} résultat(s) pour « {1} »", results.length, q)}</p>}

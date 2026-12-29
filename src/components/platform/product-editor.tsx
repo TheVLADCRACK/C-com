@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { storeHost } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
@@ -14,7 +13,7 @@ type Img = { src: string; srcSet: string; width: number; height: number; alt: st
 export type StockItem = { product: string; skus: string[]; left: number };
 
 /** Fiche produit de l'admin : infos, produit en stock lié, images (envoyées et ré-encodées côté serveur), variantes et prix, publication, référencement. */
-export function ProductEditor({ storeSlug, base, product, categories, stockItems, others }: { storeSlug: string; base: string; product: Product | null; categories: Category[]; stockItems: StockItem[]; others: { slug: string; name: string }[] }) {
+export function ProductEditor({ storeSlug, host, base, product, categories, stockItems, others }: { storeSlug: string; /** Adresse publique de la boutique, sans https. */ host: string; base: string; product: Product | null; categories: Category[]; stockItems: StockItem[]; others: { slug: string; name: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -76,7 +75,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
     <>
       <div className="nx-head">
         <Link href={`${base}/produits`} className="nx-btn icon" aria-label="Retour aux produits"><Icon name="arrowLeft" size={16} /></Link>
-        <div><h1>{product?.name ?? "Nouveau produit"}</h1><p>{product ? `${storeHost(storeSlug)}/produits/${product.slug}` : "Brouillon"}</p></div>
+        <div><h1>{product?.name ?? "Nouveau produit"}</h1><p>{product ? `${host}/produits/${product.slug}` : "Brouillon"}</p></div>
         <div className="actions">
           {product && <a className="nx-btn" href={`/s/${storeSlug}/produits/${product.slug}`} target="_blank" rel="noopener"><Icon name="eye" size={16} /> Voir</a>}
           <button className="nx-btn dark" type="button" onClick={save} disabled={pending}><Icon name="check" size={16} /> {pending ? "Enregistrement…" : "Enregistrer"}</button>
@@ -174,7 +173,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
             <header><span className="nx-label">Référencement</span></header>
             <div className="nx-card nx-grid">
               <div style={{ border: "1px solid var(--nx-line)", borderRadius: 10, padding: 12 }}>
-                <div className="mono" style={{ fontSize: 12, color: "var(--nx-green)" }}>{storeHost(storeSlug)} › produits</div>
+                <div className="mono" style={{ fontSize: 12, color: "var(--nx-green)" }}>{host} › produits</div>
                 <div style={{ color: "var(--nx-ink)", fontSize: 16, margin: "2px 0" }}>{seoTitle || name || "Titre de la page"}</div>
                 <div style={{ color: "var(--nx-muted)", fontSize: 13 }}>{seoDesc || "Description affichée dans Google."}</div>
               </div>
