@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { moneyIn } from "@/lib/countries";
+import { translator } from "@/lib/i18n";
 import { fill, type TNode, walk } from "@/lib/tabula";
+import { dateFr } from "@/lib/format";
 import { currentPromo, promoLabel } from "@/lib/promo";
 import { Icon } from "@/components/ui/icons";
 import type { Product, Section } from "@/lib/types";
@@ -33,7 +36,7 @@ const isPlaceholder = (s?: string) => !s || s.startsWith("/tabula/");
 
 function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLink?: boolean } & Ctx) {
   if (n.off) return null;
-  const { base, data, edit } = ctx;
+  const { base, data, edit } = ctx, t = translator(data.dict), money = moneyIn(data.cur);
   const at = edit ? { "data-path": path } : {};
   const p = { className: n.c, id: n.i, ...at };
   const kids = (link = inLink) => n.k?.map((c, i) => <El key={i} n={c} path={path ? `${path}.${i}` : String(i)} inLink={link} {...ctx} />);
@@ -51,7 +54,7 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
     case "img": return <img {...p} src={n.s || undefined} alt={n.a ?? ""} loading="lazy" decoding="async" data-placeholder={isPlaceholder(n.s) || undefined} />;
     case "ico": return <svg {...p} viewBox="0 0 24 24" fill={n.f ? "currentColor" : "none"} stroke={n.f ? "none" : "currentColor"} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>;
     case "hr": return <hr {...p} />;
-    case "form": return <div {...p} className={`tb-form ${n.o?.kind ?? ""}`}>{n.o?.kind === "newsletter" ? <SubscribeForm id={`nl-${path}`} button="S'inscrire" buttonClass="tb-btn" inputClass="sf-input" /> : <ContactForm />}</div>;
+    case "form": return <div {...p} className={`tb-form ${n.o?.kind ?? ""}`}>{n.o?.kind === "newsletter" ? <SubscribeForm id={`nl-${path}`} button={t("S'inscrire")} buttonClass="tb-btn" inputClass="sf-input" /> : <ContactForm />}</div>;
     case "acc": return <div {...p} className={`tb-acc ${n.c ?? ""}`}>{kids()}</div>;
     case "item": return <details {...p}>{kids()}</details>;
     case "head": return <summary {...p}>{kids()}</summary>;
@@ -85,7 +88,7 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
         <div {...p} className={`tb-list ${n.c ?? ""}`} style={cols((o.cols ?? [4, 2, 1]).map((c) => Math.min(c, roots.length || 1)))}>
           {roots.map((c) => {
             const inside = data.products.filter((x) => x.categoryPath.startsWith(c.path)), im = inside[0]?.images[0];
-            const count = o.total && <small>{inside.length} produit{inside.length > 1 ? "s" : ""}</small>;
+            const count = o.total && <small>{inside.length > 1 ? t("{0} produits", inside.length) : t("{0} produit", inside.length)}</small>;
             return o.style === "list"
               ? <Link key={c.path} href={`${base}/shop?categorie=${c.path}`} className="tb-catcard" data-look="list"><b>{c.name}</b>{count}<Icon name="arrowRight" size={16} /></Link>
               : <Link key={c.path} href={`${base}/shop?categorie=${c.path}`} className="tb-catcard" data-look={o.style}><span className="sf-tile" style={o.ratio ? { aspectRatio: o.ratio } : undefined}>{im && <img src={im.src} srcSet={im.srcSet} sizes="(max-width: 767px) 46vw, 300px" alt="" loading="lazy" />}</span><span><b>{c.name}</b>{count}</span></Link>;
@@ -97,8 +100,8 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
       const o = n.o ?? {}, x = o.feed === "promo" ? promoOf(n, data) : undefined;
       const own = (edit: boolean) => (n.k ?? []).filter((c) => !c.off).map((c) => <El key={n.k!.indexOf(c)} n={c} path={`${path ? `${path}.` : ""}${n.k!.indexOf(c)}`} base={base} data={data} edit={edit} />);
       const items = o.feed === "products" ? data.products.filter((y) => y.images[0]).slice(0, 12).map((y) => <Link key={y.slug} href={`${base}/produits/${y.slug}`} className="pic"><img src={y.images[0]!.src} srcSet={y.images[0]!.srcSet} sizes="220px" alt="" loading="lazy" /><span>{y.name}</span></Link>)
-        : o.feed === "reviews" ? reviewsOf({ ...n, o: { ...o, count: 12 } }, data).map((r) => <figure key={r.id} className="tb-card"><span className="stars" role="img" aria-label={`${r.rating} sur 5`}>{"★".repeat(r.rating)}</span><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.city && ` · ${r.city}`}</figcaption></figure>)
-        : x ? [<b key="n">{x.title || x.name}</b>, <span key="r">{promoLabel(x)}</span>, ...(x.code ? [<span key="c">Code {x.code}</span>] : []), ...(x.endsAt ? [<span key="d">Jusqu'au {new Date(x.endsAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Douala" })}</span>] : [])]
+        : o.feed === "reviews" ? reviewsOf({ ...n, o: { ...o, count: 12 } }, data).map((r) => <figure key={r.id} className="tb-card"><span className="stars" role="img" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}</span><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.city && ` · ${r.city}`}</figcaption></figure>)
+        : x ? [<b key="n">{x.title || x.name}</b>, <span key="r">{promoLabel(x, t, money)}</span>, ...(x.code ? [<span key="c">{t("Code")} {x.code}</span>] : []), ...(x.endsAt ? [<span key="d">{t("Jusqu'au {0}", dateFr(x.endsAt, data.dict ? "en" : "fr"))}</span>] : [])]
         : own(edit);
       if (!items.length) return edit ? <p {...p} className="tb-text">Rien à faire défiler pour l'instant.</p> : null;
       return <Marquee {...p} className={n.c} items={items} copy={o.feed ? undefined : own(false)} speed={o.speed} reverse={o.reverse} />;
@@ -108,7 +111,7 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
       if (!x) return edit ? <p {...p} className="tb-text">Aucune promotion {show === "code" ? "avec code " : show === "count" ? "datée " : ""}en cours : cette section est masquée sur la boutique.</p> : null;
       return (
         <div {...p} className={`tb-promo ${n.c ?? ""}`}>
-          {show !== "count" && <><p className="tb-label">{promoLabel(x)}</p><h2 className="tb-h2">{x.title || x.name}</h2>{x.message && <p className="tb-text">{x.message}</p>}</>}
+          {show !== "count" && <><p className="tb-label">{promoLabel(x, t, money)}</p><h2 className="tb-h2">{x.title || x.name}</h2>{x.message && <p className="tb-text">{x.message}</p>}</>}
           {show === "count" && <p className="tb-h4">{x.title || x.name}</p>}
           {show !== "count" && x.code && <PromoCode code={x.code} />}
           {show !== "code" && x.endsAt && <Countdown endsAt={x.endsAt} at={data.now} />}
@@ -121,10 +124,11 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
       return (
         <div {...p} className={`tb-list ${n.c ?? ""}`} style={cols((n.o?.cols ?? [3, 2, 1]).map((c) => Math.min(c, list.length)))}>
           {list.map((r) => <article key={r.id} className="tb-card tb-review">
-            {r.photo && <img src={r.photo} alt={`Photo envoyée par ${r.name}`} loading="lazy" />}
-            <div className="stars" role="img" aria-label={`${r.rating} sur 5`}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
+            {r.avatar && <img className="face" src={r.avatar} alt="" width={44} height={44} loading="lazy" />}
+            {r.photo && <img src={r.photo} alt={t("Photo envoyée par {0}", r.name)} loading="lazy" />}
+            <div className="stars" role="img" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
             <p>{r.text}</p>
-            <footer>{r.name}{r.city && ` · ${r.city}`}<small>{data.products.find((x) => x.slug === r.productSlug)?.name}</small></footer>
+            <footer>{r.name}{r.city && ` · ${r.city}`}{r.source === "Achat vérifié" && <em>{t("Achat vérifié")}</em>}<small>{data.products.find((x) => x.slug === r.productSlug)?.name}</small></footer>
           </article>)}
         </div>
       );

@@ -10,7 +10,7 @@ describe("pages composées", () => {
   });
   it("refuse un élément de page sur l'accueil ou une page libre", () => { expect(templateError("", [part("page")])).not.toBeNull(); expect(templateError("a-propos", [])).toBeNull(); });
   it("reprend l'ordre de l'ancien modèle de fiche produit", () => {
-    const s = defaultSections("_produit", { sections: [{ key: "faq", enabled: false }, { key: "assure", enabled: true }, { key: "blocks", enabled: true }], addToCart: true, buyNow: true, assure: [] });
+    const s = defaultSections("_produit", { sections: [{ key: "faq", enabled: false }, { key: "assure", enabled: true }, { key: "blocks", enabled: true }], addToCart: true, buyNow: true, whatsapp: true, assure: [] });
     expect(s.map((x) => [x.id, x.enabled])).toEqual([["achat", true], ["faq", false], ["blocks", true]]);
   });
 });

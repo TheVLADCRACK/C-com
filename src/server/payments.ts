@@ -5,6 +5,9 @@ import { env } from "@/lib/env";
 import { COUNTRIES, downTime, type PayMethod, type ProviderId, type ProviderState, routeProviders } from "@/lib/payment";
 import { randomToken } from "@/lib/security";
 import { logError } from "@/server/errors";
+import { alertRestock } from "@/server/notify";
+import { flushPush, pushSoon } from "@/server/push";
+import { refreshRates } from "@/server/rates";
 import { isProvider, PROVIDERS, type Remote } from "@/server/providers";
 
 /* ───────────── État des prestataires ───────────── */
@@ -65,7 +68,7 @@ export async function openPayment(o: OrderRef, method: Exclude<PayMethod, "cod">
     await q("INSERT INTO ecom.payments (store_id, order_id, provider, method, external_id, amount, country) VALUES ($1,$2,$3,$4,$5,$6,$7)", [o.storeId, o.id, id, method, externalId, o.total, country]);
     const r = await p.create({
       amount: o.total, externalId, description: `Commande ${o.number} · ${o.storeName}`.slice(0, 120), returnUrl, webhookUrl: `${env().APP_URL.replace(/\/$/, "")}/api/webhooks/${id}`, country, method,
-      customer: { name: `${o.customer.firstName} ${o.customer.lastName}`.trim(), email: o.customer.email || env().CONTACT_EMAIL, phone: `237${o.customer.phone.replace(/\D/g, "").slice(-9)}` },
+      customer: { name: `${o.customer.firstName} ${o.customer.lastName}`.trim(), email: o.customer.email || env().CONTACT_EMAIL, phone: o.customer.phone.replace(/\D/g, "") },
     }).catch((e: unknown) => ({ ok: false as const, outage: true, message: `Injoignable (${e instanceof Error ? e.name : "erreur"})` }));
     if (r.ok) {
       await q("UPDATE ecom.payments SET provider_payment_id = $2, gateway_url = $3, updated_at = now() WHERE external_id = $1", [externalId, r.id, r.url]);
@@ -116,6 +119,7 @@ async function settle(p: Row, status: "COMPLETED" | "FAILED", label: string, v?:
       [p.order_id, status === "COMPLETED" ? "payment" : "cancel", twice ? "Payée deux fois : " : status === "COMPLETED" ? "Paiement reçu : " : "Paiement échoué : ",
         twice ? "Remboursez le second paiement." : status === "COMPLETED" ? `${p.amount.toLocaleString("fr-FR")} FCFA payés en ligne.` : "La commande reste à régler à la livraison."]);
   });
+  pushSoon();
   return (await one<{ status: string }>("SELECT status FROM ecom.payments WHERE id = $1", [p.id]))?.status ?? status;
 }
 
@@ -138,10 +142,11 @@ export async function maintain(): Promise<boolean> {
   const mine = await one(`INSERT INTO ecom.system_state (key) VALUES ('entretien') ON CONFLICT (key) DO UPDATE SET at = now() WHERE ecom.system_state.at < now() - interval '4 minutes' RETURNING key`);
   if (!mine) return false;
   await Promise.all([
-    probeProviders(), reconcilePending(),
+    probeProviders(), reconcilePending(), refreshRates(), alertRestock(),
     q("DELETE FROM ecom.rate_limits WHERE window_start < now() - interval '2 days'"),
     q("DELETE FROM ecom.app_errors WHERE resolved_at < now() - interval '30 days'"),
     q("DELETE FROM ecom.notifications WHERE created_at < now() - interval '90 days'"),
   ].map((p) => p.catch((e: unknown) => logError("entretien", e instanceof Error ? e.message : "échec"))));
+  await flushPush().catch((e: unknown) => logError("notifications", e instanceof Error ? e.message : "échec"));
   return true;
 }

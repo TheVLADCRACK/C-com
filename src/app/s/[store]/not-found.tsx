@@ -8,5 +8,6 @@ import { frontStore } from "@/server/front";
 export default async function NotFound() {
   const slug = await hostStore();
   if (!slug || (await frontStore(slug))?.status !== "active") return <NotFoundText />;
-  return <TemplatePage slug="_introuvable" {...(await loadFront(Promise.resolve({ store: slug })))} live={false} parts={{ page: <NotFoundText home="/" /> }} />;
+  const ctx = await loadFront(Promise.resolve({ store: slug }));
+  return <TemplatePage slug="_introuvable" {...ctx} live={false} parts={{ page: <NotFoundText home="/" t={ctx.t} /> }} />;
 }

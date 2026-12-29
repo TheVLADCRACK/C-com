@@ -28,7 +28,7 @@ describe("slipPdf", () => {
   it("indique le paiement reçu et ses frais", () => {
     const paid = String.fromCharCode(...slipPdf({ ...slip, paid: true, paymentFee: 1200, paymentLabel: "Orange Money", total: 21200 }));
     expect(paid).toContain("Pay\xe9 par Orange Money");
-    expect(paid).toContain("Frais Orange Money");
+    expect(paid).toContain("Frais de paiement");
   });
 
   it("échappe les parenthèses, encode les accents et n'inclut aucun téléphone", () => {

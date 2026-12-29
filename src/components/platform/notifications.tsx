@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { cashSound } from "@/lib/cash";
-import { markNotificationsRead, type Note, pollNotifications } from "@/server/actions/notifications";
+import { markNotificationsRead, type Note, pollNotifications, pushKey, removePush, savePush } from "@/server/actions/notifications";
 
 const KIND: Record<Note["kind"], { label: string; icon: IconName }> = {
   order: { label: "Commande", icon: "orders" },
@@ -96,7 +96,28 @@ export function NotificationBell() {
     try { localStorage.setItem(SOUND_KEY, next ? "on" : "off"); } catch { /* ignore */ }
     if (next) play();
   };
-  const ask = async () => setPerm(await Notification.requestPermission());
+  const [device, setDevice] = useState<"off" | "on" | "busy" | "install" | "none">("none"), [pushErr, setPushErr] = useState("");
+  useEffect(() => {
+    // iPhone : Apple n'autorise les alertes que pour une application ajoutée à l'écran d'accueil.
+    const ios = /iPhone|iPad/.test(navigator.userAgent), home = matchMedia("(display-mode: standalone)").matches;
+    if (ios && !home) return setDevice("install");
+    if (!("PushManager" in window) || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then((s) => setDevice(s ? "on" : "off")).catch(() => setDevice("off"));
+  }, []);
+  const flipPush = async () => {
+    const was = device;
+    setDevice("busy"); setPushErr("");
+    try {
+      const reg = await navigator.serviceWorker.ready, now = await reg.pushManager.getSubscription();
+      if (was === "on") { if (now) { await removePush(now.endpoint); await now.unsubscribe(); } return setDevice("off"); }
+      const p = await Notification.requestPermission();
+      setPerm(p);
+      if (p !== "granted") return setDevice("off");
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await pushKey() }), k = s.toJSON().keys ?? {};
+      if (!(await savePush({ endpoint: s.endpoint, p256dh: k.p256dh ?? "", auth: k.auth ?? "" })).ok) { await s.unsubscribe(); throw new Error(); }
+      setDevice("on");
+    } catch { setDevice(was); setPushErr("Activation impossible sur ce navigateur. Réessayez, ou essayez avec Chrome."); }
+  };
 
   return (
     <div className="nx-notif" ref={box}>
@@ -110,7 +131,10 @@ export function NotificationBell() {
             <b>Notifications</b>
             <button className="nx-btn ghost" onClick={flipSound} aria-pressed={sound}>{sound ? "Son activé" : "Son coupé"}</button>
           </header>
-          {perm === "default" && <button className="nx-btn" style={{ margin: "0 12px 8px" }} onClick={ask}><Icon name="bell" size={15} /> Recevoir les alertes sur ce téléphone</button>}
+          {device === "install" && <p className="muted" style={{ margin: "0 12px 8px", fontSize: 12.5 }}>Pour recevoir les alertes outil fermé sur iPhone : bouton Partager, « Sur l'écran d'accueil », puis ouvrez C-com depuis son icône.</p>}
+          {device !== "none" && device !== "install" && perm !== "denied" && <button className="nx-btn" style={{ margin: "0 12px 8px" }} disabled={device === "busy"} onClick={flipPush}><Icon name="bell" size={15} /> {device === "busy" ? "Un instant…" : device === "on" ? "Désactiver sur cet appareil" : "Activer sur cet appareil"}</button>}
+          {device === "on" && <p className="muted" style={{ margin: "0 12px 8px", fontSize: 12.5 }}>Vous êtes prévenu même quand l'outil est fermé, avec le son de votre appareil.</p>}
+          {pushErr && <p role="alert" style={{ margin: "0 12px 8px", fontSize: 12.5, color: "var(--nx-red)" }}>{pushErr}</p>}
           {perm === "denied" && <p className="muted" style={{ margin: "0 12px 8px", fontSize: 12.5 }}>Alertes bloquées par le navigateur : autorisez-les dans les réglages du site.</p>}
           <ul>
             {items.length === 0 && <li className="muted" style={{ padding: 16 }}>Aucune notification pour l'instant.</li>}

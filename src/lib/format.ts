@@ -1,15 +1,17 @@
+import { type Lang, type T, translator } from "./i18n";
+
 /** 14900 → « 14 900 » (espaces fines insécables, chiffres entiers). */
 export const nf = (n: number) => Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0 ]/g, "\u202f");
 
 /** 14900 → « 14 900 FCFA ». */
 export const xaf = (amount: number) => `${nf(amount)}\u00a0FCFA`;
 
-export function dateFr(d: Date | string): string {
-  return new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Douala" });
+export function dateFr(d: Date | string, lang: Lang = "fr"): string {
+  return new Date(d).toLocaleDateString(`${lang}-${lang === "fr" ? "FR" : "GB"}`, { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Douala" });
 }
 
-export function dateTimeFr(d: Date | string): string {
-  return new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Douala" });
+export function dateTimeFr(d: Date | string, lang: Lang = "fr"): string {
+  return new Date(d).toLocaleString(`${lang}-${lang === "fr" ? "FR" : "GB"}`, { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Douala" });
 }
 
 export function slugify(s: string): string {
@@ -35,17 +37,18 @@ export function normalizeCmPhone(input: string): string | null {
 }
 
 export function displayPhone(e164: string): string {
-  const d = e164.replace("+237", "");
+  if (!e164.startsWith("+237")) return e164.startsWith("+") ? `${e164.slice(0, 4)} ${e164.slice(4).replace(/(\d{2})(?=\d{2})/g, "$1 ")}`.trim() : e164;
+  const d = e164.slice(4);
   return `+237 ${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}`;
 }
 
 /** Délai de livraison en minutes → « 30 min à 1 h 30 », « 24 h », « 2 à 3 jours ». */
-export function etaText(min: number, max: number): string {
+export function etaText(min: number, max: number, t: T = translator(null)): string {
   // Moins d'une heure : en minutes (« 30 min ») ; sinon « 1 h 30 », « 2 h ».
   const h = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m / 60} h`);
-  if (max <= 24 * 60) return min === max ? h(max) : `${h(min)} à ${h(max)}`;
+  if (max <= 24 * 60) return min === max ? h(max) : t("{0} à {1}", h(min), h(max));
   const d = (m: number) => Math.round(m / 1440);
-  return d(min) === d(max) ? `${d(max)} jours` : `${d(min)} à ${d(max)} jours`;
+  return d(min) === d(max) ? t("{0} jours", d(max)) : t("{0} à {1} jours", d(min), d(max));
 }
 
 /** Frais de livraison facturés au client : 0 = offerte (le classeur réel ne facture jamais la livraison au client). */

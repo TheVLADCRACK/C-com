@@ -2,11 +2,12 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
+import { COUNTRY } from "@/lib/countries";
 import { todayDouala, xaf } from "@/lib/format";
 import { type Promo, promoAmount } from "@/lib/promo";
 import { type OrderInput, saveOrder } from "@/server/actions/manage";
 
-type Variant = { sku: string; label: string; category: string; price: number; available: number };
+type Variant = { sku: string; productSlug: string; label: string; category: string; price: number; available: number };
 /** Remise de la commande modifiée : même règle que le serveur (keepPromo). */
 type Deal = { label: string; amount: number; promo?: Promo; paymentFee: number };
 type Line = { sku: string; qty: number; price?: number };
@@ -18,7 +19,7 @@ const CHANNELS: [OrderInput["channel"], string][] = [["whatsapp", "WhatsApp"], [
  * L'aperçu du total est indicatif : le serveur recalcule prix, frais et stock.
  */
 export function OrderEditor({ storeSlug, base, number, variants, cities, initial, deal }: {
-  storeSlug: string; base: string; number?: string; variants: Variant[]; cities: { id: string; name: string; fee: number }[];
+  storeSlug: string; base: string; number?: string; variants: Variant[]; cities: { id: string; name: string; country: string; fee: number }[];
   initial?: Omit<OrderInput, "lines" | "channel"> & { lines: Line[] };
   deal?: Deal;
 }) {
@@ -27,12 +28,12 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
   const [lines, setLines] = useState<Line[]>(initial?.lines ?? [{ sku: "", qty: 1 }]);
   const [cityId, setCityId] = useState(initial?.cityId ?? "");
   const [err, setErr] = useState("");
-  const city = cities.find((c) => c.id === cityId);
+  const city = cities.find((c) => c.id === cityId), abroad = new Set(cities.map((c) => c.country)).size > 1;
   const price = (l: Line) => l.price ?? variants.find((v) => v.sku === l.sku)?.price ?? 0;
   const subtotal = lines.reduce((n, l) => n + price(l) * l.qty, 0);
   const shipping = city?.fee ?? 0;
   const discount = !deal ? 0 : deal.promo
-    ? promoAmount(deal.promo, lines.map((l) => ({ price: price(l), qty: l.qty, category: variants.find((v) => v.sku === l.sku)?.category ?? "" })), shipping)
+    ? promoAmount(deal.promo, lines.map((l) => { const v = variants.find((x) => x.sku === l.sku); return { sku: l.sku, productSlug: v?.productSlug ?? "", price: price(l), qty: l.qty, category: v?.category ?? "" }; }), shipping)
     : Math.min(deal.amount, subtotal + shipping);
   const set = (i: number, p: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p, ...(p.sku !== undefined && p.sku !== l.sku ? { price: undefined } : {}) } : l)));
 
@@ -94,9 +95,9 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
               <label className="nx-field"><span>Prénom</span><input className="nx-input" name="firstName" required defaultValue={initial?.firstName} /></label>
               <label className="nx-field"><span>Nom</span><input className="nx-input" name="lastName" defaultValue={initial?.lastName} /></label>
             </div>
-            <label className="nx-field"><span>Téléphone</span><input className="nx-input mono" name="phone" inputMode="tel" required placeholder="6 90 00 00 00" defaultValue={initial?.phone} /></label>
+            <label className="nx-field"><span>Téléphone</span><input className="nx-input mono" name="phone" inputMode="tel" required placeholder={COUNTRY[city?.country ?? cities[0]?.country ?? "CM"]!.sample} defaultValue={initial?.phone} /></label>
             <label className="nx-field"><span>Ville</span>
-              <select className="nx-select" value={cityId} onChange={(e) => setCityId(e.target.value)} required><option value="">Choisir…</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <select className="nx-select" value={cityId} onChange={(e) => setCityId(e.target.value)} required><option value="">Choisir…</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}{abroad && ` (${COUNTRY[c.country]!.name})`}</option>)}</select>
             </label>
             <label className="nx-field"><span>Quartier</span><input className="nx-input" name="neighborhood" defaultValue={initial?.neighborhood} /></label>
             <label className="nx-field"><span>Point de repère</span><input className="nx-input" name="landmark" defaultValue={initial?.landmark} /></label>

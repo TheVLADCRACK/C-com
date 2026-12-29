@@ -13,7 +13,7 @@ const books: Books = {
 const order = (status: Order["status"], at: string, qty: number, fee: number): Order => ({
   id: at, number: at, storeSlug: "s", placedAt: `${at}T10:00:00+01:00`, deliveredAt: status === "completed" ? `${at}T17:00:00+01:00` : undefined,
   status, paymentStatus: status === "completed" ? "paid" : "unpaid", fulfillmentStatus: "delivered", paymentMethod: "cod",
-  customer: { firstName: "", lastName: "", phone: "" }, city: "", neighborhood: "", landmark: "",
+  customer: { firstName: "", lastName: "", phone: "" }, city: "", neighborhood: "", landmark: "", country: "CM", cur: { code: "XAF", rate: 1 }, extra: [],
   lines: [{ sku: "LAMP", name: "Lampe", variant: "", unitPrice: 10000, quantity: qty }], subtotal: 10000 * qty, shipping: 0, total: 10000 * qty - (qty > 1 ? 1000 : 0), courierFee: fee, events: [],
 });
 

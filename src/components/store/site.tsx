@@ -1,3 +1,4 @@
+import { deepT } from "@/lib/i18n";
 import { defaultSections, isTemplate } from "@/lib/templates";
 import type { Section } from "@/lib/types";
 import { frontPage } from "@/server/front";
@@ -9,7 +10,8 @@ import { TabulaView } from "./tabula";
 type SiteProps = { sections: Section[]; data: SectionData; base: string; live: boolean; parts?: Parts };
 
 /** Page composée. En ligne : rendu serveur, avec le seul CSS utilisé. Dans l'éditeur : aperçu piloté par messages. */
-export async function Site({ sections, data, base, live, parts = {} }: SiteProps) {
+export async function Site({ sections: written, data, base, live, parts = {} }: SiteProps) {
+  const sections = live ? written : deepT(written, data.dict);
   const css = await tabulaCss(sections, live), shown = sections.filter((s) => s.enabled);
   return (
     <>

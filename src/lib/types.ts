@@ -1,3 +1,4 @@
+import type { Cur } from "./countries";
 import type { TNode } from "./tabula";
 
 // Types partagés entre l'interface et le serveur.
@@ -80,7 +81,7 @@ export type ProductBlock =
 
 /** Modèle de page produit d'une boutique : ordre et visibilité des sections, boutons d'achat, garanties affichées. */
 export type ProductPageKey = "assure" | "benefits" | "blocks" | "howto" | "reviews" | "faq" | "related";
-export type ProductPage = { sections: { key: ProductPageKey; enabled: boolean }[]; addToCart: boolean; buyNow: boolean; assure: { icon: "cash" | "truck" | "phone" | "refresh" | "shield" | "gift" | "star" | "clock"; text: string }[] };
+export type ProductPage = { sections: { key: ProductPageKey; enabled: boolean }[]; addToCart: boolean; buyNow: boolean; /** Bouton « Commander sur WhatsApp », si la boutique a un numéro WhatsApp. */ whatsapp: boolean; assure: { icon: "cash" | "truck" | "phone" | "refresh" | "shield" | "gift" | "star" | "clock"; text: string }[] };
 
 export type Category = { id: string; slug: string; path: string; name: string; description: string; parentPath: string | null };
 
@@ -97,6 +98,8 @@ export type Product = {
   variants: Variant[];
   /** Vrai par défaut : le produit s'affiche « Épuisé » et ne se commande plus quand son stock est à zéro. */
   soldOutWhenEmpty: boolean;
+  /** Adresse du produit complémentaire proposé au panier. */
+  companion: string;
   specs: { label: string; value: string; source: string }[];
   body: ProductBlock[];
   seoTitle: string;
@@ -126,6 +129,11 @@ export type Order = {
   subtotal: number;
   shipping: number;
   total: number;
+  /** Pays, monnaie vue par le client et son cours, figés à la commande. Les montants restent en FCFA. */
+  country: string;
+  cur: Cur;
+  /** Réponses aux champs ajoutés par la boutique. */
+  extra: { label: string; value: string }[];
   /** Date de livraison : le CA est compté à cette date (règle du classeur). */
   deliveredAt?: string;
   /** Remise accordée (déduite du total). */
@@ -149,16 +157,16 @@ export type Order = {
   events: { at: string; label: string; actor?: string }[];
 };
 
-export type Post = { slug: string; title: string; excerpt: string; category: string; publishedAt: string; minutes: number; bodyHtml: string; sources: { title: string; url: string }[]; productSlugs: string[] };
+export type Post = { slug: string; title: string; excerpt: string; category: string; publishedAt: string; minutes: number; bodyMd: string; bodyHtml: string; sources: { title: string; url: string }[]; productSlugs: string[] };
 
-export type Page = { slug: string; title: string; bodyHtml: string; sections: Section[] };
+export type Page = { slug: string; title: string; bodyMd: string; bodyHtml: string; sections: Section[] };
 
 /** Délais en minutes. */
-export type City = { id: string; name: string; fee: number; etaMin: number; etaMax: number; neighborhoods: string[] };
+export type City = { id: string; country: string; name: string; fee: number; etaMin: number; etaMax: number; neighborhoods: string[] };
 
 export type StaffMember = { id: string; name: string; email: string; role: "Administrateur"; stores: string[]; lastSeen: string };
 
 export type ContactMessage = { id: string; storeSlug: string; name: string; phone: string; message: string; createdAt: string; handled: boolean };
 
-/** Avis réel d'un client livré, saisi par l'équipe avec l'accord du client. Jamais d'avis inventé. */
-export type Review = { id: string; storeSlug: string; productSlug: string; name: string; city: string; rating: 1 | 2 | 3 | 4 | 5; text: string; photo: string | null; source: string; consent: boolean; published: boolean; createdAt: string };
+/** Avis réel : laissé par un client livré avec son lien personnel, ou recopié par l'équipe avec son accord. Jamais d'avis inventé. */
+export type Review = { id: string; storeSlug: string; productSlug: string; name: string; city: string; rating: 1 | 2 | 3 | 4 | 5; text: string; photo: string | null; avatar: string | null; source: string; consent: boolean; published: boolean; createdAt: string };

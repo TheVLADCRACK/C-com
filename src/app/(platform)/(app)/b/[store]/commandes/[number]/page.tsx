@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { OrderDelivery } from "@/components/platform/order-delivery";
 import { loadStore } from "@/components/platform/store-ctx";
@@ -6,7 +7,10 @@ import { lotFor, stockBook, unitCost } from "@/lib/finance";
 import { OrderPill, PayPill, ShipPill } from "@/components/platform/ui";
 import { Icon } from "@/components/ui/icons";
 import { OrderMenu } from "@/components/platform/order-menu";
-import { getOrderEvents } from "@/server/repo";
+import { COUNTRY, inCur, isFcfa, localTotal } from "@/lib/countries";
+import { signValue } from "@/lib/security";
+import { storeUrl } from "@/lib/site";
+import { getOrderEvents, getReviewable } from "@/server/repo";
 import { ActionForm } from "@/components/platform/action-form";
 import { saveOrderNote } from "@/server/actions/manage";
 import { phoneKey } from "@/lib/crm";
@@ -23,13 +27,16 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
   const { number } = await params;
   const o = orders.find((x) => x.number === number);
   if (!o) notFound();
-  const events = await getOrderEvents(store.id, o.id);
+  const [events, reviewable] = await Promise.all([getOrderEvents(store.id, o.id), o.status === "completed" && !o.archived ? getReviewable(store.id, o.number) : []]);
+  // Ce que le client a vu et doit payer, dans sa monnaie. La gestion reste en FCFA.
+  const abroad = !isFcfa(o.cur.code), due = inCur(localTotal({ lines: o.lines.map((l) => ({ price: l.unitPrice, qty: l.quantity })), shipping: o.shipping, discount: o.discount, fee: o.paymentFee }, o.cur), o.cur);
   // Messages WhatsApp en un clic, à partir des modèles de la boutique (Paramètres).
-  const vars = { prenom: o.customer.firstName === "Client" ? "" : o.customer.firstName, nom: o.customer.lastName, numero: o.number, articles: lineList(o.lines), total: o.total, ville: o.city, boutique: store.name };
+  const vars = { prenom: o.customer.firstName === "Client" ? "" : o.customer.firstName, nom: o.customer.lastName, numero: o.number, articles: lineList(o.lines), total: due, ville: o.city, boutique: store.name };
   const wa = waLink(o.customer.phone, `Bonjour ${vars.prenom}, ici ${store.name} au sujet de votre commande ${o.number}.`);
   const confirmWa = o.customer.phone ? waLink(o.customer.phone, waText(store.settings.wa.confirm, vars)) : null;
   const shipWa = waLink(o.customer.phone, waText(store.settings.wa.ship, vars));
   const doneWa = waLink(o.customer.phone, waText(store.settings.wa.delivered, vars));
+  const askReview = reviewable.some((r) => !r.done) ? waLink(o.customer.phone, waText(store.settings.wa.review, { ...vars, lien: storeUrl(store.slug, `/avis/${o.number}?t=${signValue(`avis:${store.id}:${o.number}`)}`) })) : null;
   // Livrée : coût réel des lots sortis. Pas encore livrée : estimation au dernier achat.
   const { cost: out } = stockBook(orders, books);
   const cost = o.lines.reduce((s, l) => { const lot = lotFor(books, l.sku, l.name); return s + (out.get(l) ?? (lot ? unitCost(lot) * l.quantity : 0)); }, 0);
@@ -74,6 +81,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
                 <dt>Livraison ({o.city})</dt><dd className="mono">{feeText(o.shipping)}</dd>
                 {!!o.discount && <><dt>Remise{o.promo && ` (${o.promo})`}</dt><dd className="mono">− {xaf(o.discount)}</dd></>}
                 <dt><strong style={{ color: "var(--nx-ink)" }}>{o.paymentStatus === "paid" ? "Total payé" : "Total à encaisser"}</strong></dt><dd className="mono"><strong>{xaf(o.total)}</strong></dd>
+                {abroad && <><dt>Montant pour le client</dt><dd className="mono"><strong>{due}</strong></dd></>}
               </dl>
             </div>
           </section>
@@ -105,6 +113,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
               {confirmWa && <a className="nx-btn sm" href={confirmWa} target="_blank" rel="noopener noreferrer"><Icon name="message" size={14} /> Confirmation</a>}
               <a className="nx-btn sm" href={shipWa} target="_blank" rel="noopener noreferrer"><Icon name="truck" size={14} /> En route</a>
               <a className="nx-btn sm" href={doneWa} target="_blank" rel="noopener noreferrer"><Icon name="check" size={14} /> Livrée</a>
+              {askReview && <a className="nx-btn sm" href={askReview} target="_blank" rel="noopener noreferrer"><Icon name="star" size={14} /> Demander un avis</a>}
             </div>
             <OrderDelivery storeSlug={store.slug} number={o.number} status={o.status} courier={o.courier} fee={o.courierFee} discount={o.discount} deliveredAt={o.deliveredAt} couriers={lists.couriers} reasons={lists.cancelReasons} subtotal={o.subtotal} shipping={o.shipping + (o.paymentFee ?? 0)} placedOn={o.placedAt.slice(0, 10)} cost={cost} whatsapp={confirmWa} />
           </section>
@@ -112,9 +121,10 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
             <header><span className="nx-label">Adresse</span></header>
             <div className="nx-card">
               <dl className="nx-dl">
-                <dt>Ville</dt><dd>{o.city}</dd>
+                <dt>Ville</dt><dd>{o.city}{(o.country !== store.settings.countries[0] || store.settings.countries.length > 1) && `, ${COUNTRY[o.country]?.name ?? o.country}`}</dd>
                 <dt>Quartier</dt><dd>{o.neighborhood || "—"}</dd>
                 <dt>Repère</dt><dd>{o.landmark || "—"}</dd>
+                {o.extra.map((x) => <Fragment key={x.label}><dt>{x.label}</dt><dd>{x.value}</dd></Fragment>)}
               </dl>
             </div>
           </section>

@@ -1,10 +1,26 @@
+import { xaf } from "./format";
+import { type T, translator } from "./i18n";
+
 /** Promotions : mêmes règles dans le navigateur (affichage) et sur le serveur (montant réel). */
-export type Promo = {
-  id: string; name: string; code: string | null; kind: "percent" | "amount" | "shipping"; value: number; category: string; minSubtotal: number;
-  startsAt: string; endsAt: string | null; maxUses: number | null; used: number; oncePerCustomer: boolean; active: boolean;
-  banner: boolean; popup: boolean; title: string; message: string;
+export const PROMO_KINDS = ["percent", "amount", "shipping", "pack", "lot", "tiers", "bogo", "gift"] as const;
+/** pack : articles choisis à prix fixe · lot : N articles au choix pour un prix · tiers : prix dégressif · bogo : X achetés, Y offerts · gift : cadeau dès un montant. */
+export type PromoConfig = {
+  /** Produits concernés (lot, tiers, bogo). Vide : toute la catégorie. */
+  slugs?: string[];
+  items?: { slug: string; qty: number }[];
+  qty?: number;
+  tiers?: { qty: number; percent: number }[];
+  buy?: number; free?: number;
+  gift?: string;
 };
-export type PromoLine = { price: number; qty: number; category: string };
+export type Promo = {
+  id: string; name: string; code: string | null; kind: (typeof PROMO_KINDS)[number]; value: number; config: PromoConfig; category: string; minSubtotal: number;
+  startsAt: string; endsAt: string | null; maxUses: number | null; used: number; oncePerCustomer: boolean; active: boolean;
+  banner: boolean; title: string; message: string;
+};
+export type PromoLine = { sku: string; productSlug: string; price: number; qty: number; category: string };
+/** Quantité maximale d'un même article par commande. */
+export const MAX_QTY = 10;
 
 export type PromoState = "live" | "planned" | "ended" | "paused" | "full";
 export function promoState(p: Promo, now: number): PromoState {
@@ -16,19 +32,59 @@ export function promoState(p: Promo, now: number): PromoState {
 
 const inside = (path: string, category: string) => !category || path === category || path.startsWith(`${category}/`);
 
+/** L'article compte-t-il pour cette promotion ? */
+export const concerns = (p: Promo, l: Pick<PromoLine, "category" | "productSlug">) =>
+  p.kind === "pack" ? !!p.config.items?.some((i) => i.slug === l.productSlug) : inside(l.category, p.category) && (!p.config.slugs?.length || p.config.slugs.includes(l.productSlug));
+
+/** Prix de chaque unité, du plus cher au moins cher : les offres prennent toujours les unités les plus avantageuses pour le client. */
+const units = (lines: PromoLine[]) => lines.flatMap((l) => Array<number>(l.qty).fill(l.price)).sort((a, b) => b - a);
+const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
+const groups = (list: number[], size: number) => Array.from({ length: size > 0 ? Math.floor(list.length / size) : 0 }, (_, i) => list.slice(i * size, (i + 1) * size));
+
 /** Remise en francs, jamais plus que ce qui est dû. `shipping` à null : ville pas encore choisie. */
 export function promoAmount(p: Promo, lines: PromoLine[], shipping: number | null): number {
-  const base = lines.filter((l) => inside(l.category, p.category)).reduce((n, l) => n + l.price * l.qty, 0);
+  const c = p.config, mine = lines.filter((l) => concerns(p, l)), base = sum(mine.map((l) => l.price * l.qty));
+  if (p.kind === "gift") {
+    // Le cadeau est une ligne de la commande, à son prix, entièrement remise : il sort ainsi du stock.
+    const gift = lines.find((l) => l.sku === c.gift);
+    return gift && base - (concerns(p, gift) ? gift.price : 0) >= p.minSubtotal ? gift.price : 0;
+  }
   if (!base || base < p.minSubtotal) return 0;
-  return p.kind === "percent" ? Math.round((base * Math.min(p.value, 100)) / 100) : p.kind === "amount" ? Math.min(p.value, base) : (shipping ?? 0);
+  switch (p.kind) {
+    case "percent": return Math.round((base * Math.min(p.value, 100)) / 100);
+    case "amount": return Math.min(p.value, base);
+    case "shipping": return shipping ?? 0;
+    case "lot": return sum(groups(units(mine), c.qty ?? 0).map((g) => Math.max(0, sum(g) - p.value)));
+    case "bogo": return c.buy && c.free ? sum(groups(units(mine), c.buy + c.free).map((g) => sum(g.slice(-c.free!)))) : 0;
+    case "tiers": return sum([...new Set(mine.map((l) => l.productSlug))].map((slug) => {
+      const same = mine.filter((l) => l.productSlug === slug), qty = sum(same.map((l) => l.qty));
+      const percent = Math.max(0, ...(c.tiers ?? []).filter((t) => qty >= t.qty).map((t) => t.percent));
+      return Math.round((sum(same.map((l) => l.price * l.qty)) * percent) / 100);
+    }));
+    case "pack": {
+      const items = c.items ?? [], pool = new Map(items.map((i) => [i.slug, units(lines.filter((l) => l.productSlug === i.slug))]));
+      const times = items.length ? Math.min(...items.map((i) => Math.floor(pool.get(i.slug)!.length / i.qty))) : 0;
+      return Math.max(0, sum(items.map((i) => sum(pool.get(i.slug)!.slice(0, i.qty * times)))) - p.value * times);
+    }
+  }
 }
 
-/** Les promotions ne se cumulent pas : la plus avantageuse pour le client s'applique. */
-export function bestPromo(promos: Promo[], lines: PromoLine[], shipping: number | null, now: number): { promo: Promo; amount: number } | null {
-  let best: { promo: Promo; amount: number } | null = null;
+export type Gift = PromoLine & { available: number };
+export type Deal<L extends PromoLine> = { promo: Promo; amount: number; lines: L[]; gift?: string };
+/** Les promotions ne se cumulent pas : la plus avantageuse pour le client s'applique. `find` : article offert, avec son stock. */
+export function bestPromo<L extends PromoLine>(promos: Promo[], lines: L[], shipping: number | null, now: number, find: (sku: string) => (L & { available: number }) | undefined = () => undefined): Deal<L> | null {
+  let best: Deal<L> | null = null;
   for (const promo of promos) {
-    const amount = promoState(promo, now) === "live" ? promoAmount(promo, lines, shipping) : 0;
-    if (amount > (best?.amount ?? 0)) best = { promo, amount };
+    if (promoState(promo, now) !== "live") continue;
+    let list = lines, gift: string | undefined;
+    if (promo.kind === "gift") {
+      const g = find(promo.config.gift ?? ""), have = lines.find((l) => l.sku === g?.sku)?.qty ?? 0;
+      if (!g || !lines.length || g.available < have + 1) continue;
+      gift = g.sku;
+      list = have ? lines.map((l) => (l.sku === g.sku ? { ...l, qty: l.qty + 1 } : l)) : [...lines, { ...g, qty: 1 }];
+    }
+    const amount = promoAmount(promo, list, shipping);
+    if (amount > (best?.amount ?? 0)) best = { promo, amount, lines: list, gift };
   }
   return best;
 }
@@ -37,8 +93,19 @@ export function bestPromo(promos: Promo[], lines: PromoLine[], shipping: number 
 export const currentPromo = (list: Promo[], now: number, id?: string) =>
   list.filter((p) => (!id || p.id === id) && promoState(p, now) === "live").sort((a, b) => (a.endsAt ?? "9").localeCompare(b.endsAt ?? "9"))[0];
 
-const fr = (n: number) => n.toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0");
-export const promoLabel = (p: Pick<Promo, "kind" | "value">) => (p.kind === "percent" ? `−${p.value} %` : p.kind === "amount" ? `−${fr(p.value)} FCFA` : "Livraison offerte");
+export function promoLabel(p: Pick<Promo, "kind" | "value" | "config" | "minSubtotal">, t: T = translator(null), money: (n: number) => string = xaf): string {
+  const c = p.config;
+  switch (p.kind) {
+    case "percent": return `−${p.value}\u00a0%`;
+    case "amount": return `−${money(p.value)}`;
+    case "shipping": return t("Livraison offerte");
+    case "pack": return t("Le pack à {0}", money(p.value));
+    case "lot": return t("{0} articles pour {1}", c.qty ?? 0, money(p.value));
+    case "tiers": return t("Jusqu'à −{0} % selon la quantité", Math.max(0, ...(c.tiers ?? []).map((x) => x.percent)));
+    case "bogo": return (c.free ?? 1) > 1 ? t("{0} achetés, {1} offerts", c.buy ?? 0, c.free!) : t("{0} achetés, 1 offert", c.buy ?? 0);
+    case "gift": return t("Un cadeau dès {0}", money(p.minSubtotal));
+  }
+}
 
 /** Temps restant découpé pour l'affichage. */
 export function countdown(ms: number): [string, number][] {

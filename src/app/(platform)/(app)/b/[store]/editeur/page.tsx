@@ -26,7 +26,7 @@ export default async function Editor({ params, searchParams }: StoreParams & { s
   // `key` : changer de page repart d'un historique neuf.
   return <StoreEditor key={slug} slug={store.slug} page={slug} live={store.status === "active"} pages={pages.filter((p) => !isTemplate(p.slug)).map((p) => ({ slug: p.slug, title: p.title }))} models={models} match={slug ? match : undefined} preview={preview}
     initial={{ sections, theme: store.theme }} contact={{ name: store.name, phone: displayPhone(store.contact.phone), email: store.contact.email, hours: store.contact.hours }}
-    cats={[...lib.cats.slice(0, 1), ["bannieres", "Bannières défilantes"], ...lib.cats.slice(1)]} promos={promos.filter((p) => !p.code || p.banner || p.popup).map(({ id, name }) => ({ id, name }))}
+    cats={[...lib.cats.slice(0, 1), ["bannieres", "Bannières défilantes"], ...lib.cats.slice(1)]} promos={promos.filter((p) => !p.code || p.banner).map(({ id, name }) => ({ id, name }))}
     library={[...READY, ...lib.index].map(({ id, cat, title, tags, tone }) => ({ id, cat, title, tags, tone }))}
     products={catalog.products.map((p) => ({ slug: p.slug, name: p.name }))} postCategories={[...new Set(posts.map((p) => p.category))]} categories={catalog.categories.map((c) => ({ path: c.path, name: c.name }))} />;
 }

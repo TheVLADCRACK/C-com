@@ -5,6 +5,8 @@ import { accepted } from "../src/server/payments";
 import { PROVIDERS } from "../src/server/providers";
 import { scrub } from "../src/server/errors";
 
+// Neon Auth ne se charge que dans Next.
+vi.mock("@/server/auth", () => ({ isOwner: () => false }));
 const secret = "whsec_test_123", now = 1_800_000_000_000, ts = String(now / 1000);
 const mac = (s: string) => createHmac("sha256", secret).update(s).digest("hex");
 const body = '{"event":"transaction.success","data":{"id":"abc"}}';

@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { xaf } from "@/lib/format";
 import type { TNode } from "@/lib/tabula";
 import type { Product } from "@/lib/types";
 import { useStore } from "./cart";
@@ -14,17 +13,18 @@ const gridCols = (c: number[]) => ({ "--cols": c[0], "--cols-t": c[1], "--cols-m
 const SORTS = [["", "Notre sélection"], ["recent", "Nouveautés"], ["best", "Meilleures ventes"], ["up", "Prix croissant"], ["down", "Prix décroissant"]] as const;
 
 function Chips({ list, value, onPick }: { list: Cat[]; value: string; onPick: (v: string) => void }) {
+  const { t } = useStore();
   return list.length < 2 ? null : (
-    <div className="sf-tabs" role="group" aria-label="Catégories">
-      {[{ path: "", name: "Tout" }, ...list].map((c) => <button key={c.path} type="button" aria-current={value === c.path} onClick={() => onPick(c.path)}>{c.name}</button>)}
+    <div className="sf-tabs" role="group" aria-label={t("Catégories")}>
+      {[{ path: "", name: t("Tout") }, ...list].map((c) => <button key={c.path} type="button" aria-current={value === c.path} onClick={() => onPick(c.path)}>{c.name}</button>)}
     </div>
   );
 }
 
 export function TbProducts({ products, best, o, categories }: { products: Product[]; best: string[]; o: Options; categories: Cat[] }) {
-  const step = o.count ?? 8, [cat, setCat] = useState(""), [sort, setSort] = useState(""), [shown, setShown] = useState(step);
+  const { t } = useStore(), step = o.count ?? 8, [cat, setCat] = useState(""), [sort, setSort] = useState(""), [shown, setShown] = useState(step);
   const cols = o.cols ?? [4, 2, 2];
-  if (!products.length) return <p className="tb-text">Les produits arrivent bientôt.</p>;
+  if (!products.length) return <p className="tb-text">{t("Les produits arrivent bientôt.")}</p>;
   if (o.style === "row" || (!o.style && cols[0] === 1 && step > 1)) return <TbProductRows products={products.slice(0, step)} cols={cols} />;
   const inside = products.filter((p) => p.categoryPath.startsWith(cat)), price = (p: Product) => offer(p).min;
   const list = sort === "recent" ? [...inside].reverse() : sort === "best" ? [...inside].sort((a, b) => best.indexOf(a.slug) - best.indexOf(b.slug)) : sort ? [...inside].sort((a, b) => (price(a) - price(b)) * (sort === "up" ? 1 : -1)) : inside;
@@ -34,23 +34,23 @@ export function TbProducts({ products, best, o, categories }: { products: Produc
       {(categories.length > 1 || o.sort) && (
         <div className="tb-bar">
           <Chips list={categories} value={cat} onPick={(v) => { setCat(v); setShown(step); }} />
-          {o.sort && <label className="tb-sort">Trier<select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+          {o.sort && <label className="tb-sort">{t("Trier")}<select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>}
         </div>
       )}
       <div className={`tb-list${o.carousel ? " carousel" : ""}`} style={gridCols(cols)}>
         {list.slice(0, count).map((p) => <ProductCard key={p.slug} p={p} look={o.style as "simple" | "card" | "overlay" | undefined} ratio={o.ratio} />)}
       </div>
-      {o.more && !o.carousel && list.length > count && <button type="button" className="tb-btn tb-more" onClick={() => setShown(count + step)}>Voir plus de produits</button>}
+      {o.more && !o.carousel && list.length > count && <button type="button" className="tb-btn tb-more" onClick={() => setShown(count + step)}>{t("Voir plus de produits")}</button>}
     </>
   );
 }
 
 /** Articles du blog, avec la photo du premier produit cité. */
 export function TbPosts({ posts, o, base }: { posts: PostLite[]; o: Options; base: string }) {
-  const step = o.count ?? 3, [cat, setCat] = useState(o.category ?? ""), [shown, setShown] = useState(step);
+  const { t } = useStore(), step = o.count ?? 3, [cat, setCat] = useState(o.category ?? ""), [shown, setShown] = useState(step);
   const cats = [...new Set(posts.map((p) => p.category))].map((c) => ({ path: c, name: c })), only = o.filters ? cat : o.category;
   const list = posts.filter((p) => !only || p.category === only), count = Math.max(shown, step);
-  if (!list.length) return <p className="tb-text">Les articles arrivent bientôt.</p>;
+  if (!list.length) return <p className="tb-text">{t("Les articles arrivent bientôt.")}</p>;
   return (
     <>
       {o.filters && <div className="tb-bar"><Chips list={cats} value={cat} onPick={(v) => { setCat(v); setShown(step); }} /></div>}
@@ -62,28 +62,28 @@ export function TbPosts({ posts, o, base }: { posts: PostLite[]; o: Options; bas
           </Link>
         ))}
       </div>
-      {o.more && list.length > count && <button type="button" className="tb-btn tb-more" onClick={() => setShown(count + step)}>Voir plus d'articles</button>}
+      {o.more && list.length > count && <button type="button" className="tb-btn tb-more" onClick={() => setShown(count + step)}>{t("Voir plus d'articles")}</button>}
     </>
   );
 }
 
 /** Produit vedette : photos, prix, ajout au panier. */
 export function TbProduct({ p, className, reverse, at }: { p: Product; className: string; reverse?: boolean; at: Record<string, string | undefined> }) {
-  const { base } = useStore(), { addIt, soldOut } = useAdd(p), { min, compare } = offer(p), [i, setI] = useState(0), im = p.images[i];
+  const { base, t, money } = useStore(), { addIt, soldOut } = useAdd(p), { min, compare } = offer(p), [i, setI] = useState(0), im = p.images[i];
   const href = `${base}/produits/${p.slug}`;
   return (
     <div className={className} data-reverse={reverse || undefined} {...at}>
       <div className="shots">
         <Link href={href} className="sf-tile" aria-label={p.name}>{im && <img src={im.src} srcSet={im.srcSet} sizes="(max-width: 767px) 92vw, 560px" alt={im.alt} width={im.width} height={im.height} loading="lazy" />}</Link>
-        {p.images.length > 1 && <div className="thumbs" role="group" aria-label="Photos du produit">{p.images.slice(0, 4).map((x, k) => <button key={x.src} type="button" aria-label={`Photo ${k + 1}`} aria-current={k === i} onClick={() => setI(k)}><img src={x.src} alt="" loading="lazy" /></button>)}</div>}
+        {p.images.length > 1 && <div className="thumbs" role="group" aria-label={t("Photos du produit")}>{p.images.slice(0, 4).map((x, k) => <button key={x.src} type="button" aria-label={t("Photo {0}", k + 1)} aria-current={k === i} onClick={() => setI(k)}><img src={x.src} alt="" loading="lazy" /></button>)}</div>}
       </div>
       <div className="text">
         <h2 className="tb-h2">{p.name}</h2>
         <p className="tb-text">{p.short}</p>
-        <p className="sf-price">{xaf(min)}{compare && <s>{xaf(compare)}</s>}</p>
+        <p className="sf-price">{money(min)}{compare && <s>{money(compare)}</s>}</p>
         <div className="acts">
-          <button type="button" className="tb-btn" disabled={soldOut} onClick={addIt}>{soldOut ? "Épuisé" : "Ajouter au panier"}</button>
-          <Link href={href} className="more">Tous les détails</Link>
+          <button type="button" className="tb-btn" disabled={soldOut} onClick={addIt}>{soldOut ? t("Épuisé") : t("Ajouter au panier")}</button>
+          <Link href={href} className="more">{t("Tous les détails")}</Link>
         </div>
       </div>
     </div>
@@ -92,13 +92,13 @@ export function TbProduct({ p, className, reverse, at }: { p: Product; className
 
 /** Liste compacte (colonnes étroites) : photo, nom, prix. */
 function TbProductRows({ products, cols }: { products: Product[]; cols: number[] }) {
-  const { base } = useStore();
+  const { base, money } = useStore();
   return (
     <div className="tb-rows tb-list" style={gridCols(cols)}>
       {products.map((p) => (
         <Link key={p.slug} href={`${base}/produits/${p.slug}`}>
           {p.images[0] ? <img src={p.images[0].src} alt="" width={56} height={56} loading="lazy" /> : <span />}
-          <span><b>{p.name}</b><small>{xaf(Math.min(...p.variants.map((v) => v.price)))}</small></span>
+          <span><b>{p.name}</b><small>{money(Math.min(...p.variants.map((v) => v.price)))}</small></span>
         </Link>
       ))}
     </div>

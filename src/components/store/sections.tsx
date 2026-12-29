@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { isDark, themeVars } from "@/lib/tabula";
+import type { Cur } from "@/lib/countries";
+import type { Dict } from "@/lib/i18n";
 import type { Promo } from "@/lib/promo";
 import type { Category, Product, Section, StoreTheme, Review } from "@/lib/types";
 import { useStore } from "./cart";
@@ -12,7 +14,7 @@ import { hasContent, TabulaView } from "./tabula";
 
 export type PostLite = { slug: string; title: string; excerpt: string; category: string; minutes: number; image: Product["images"][number] | null };
 /** `best` : produits du plus au moins vendu. `current` et `tokens` : produit, catégorie ou article de la page affichée. */
-export type SectionData = { products: Product[]; categories: Category[]; posts: PostLite[]; heroImage: string | null; best: string[]; promos: Promo[]; reviews: Review[]; now: number; current?: string; tokens?: Record<string, string> };
+export type SectionData = { products: Product[]; categories: Category[]; posts: PostLite[]; heroImage: string | null; best: string[]; promos: Promo[]; reviews: Review[]; now: number; /** Traductions (null en français) et monnaie du visiteur. */ dict: Dict | null; cur: Cur; current?: string; tokens?: Record<string, string> };
 /** Contenu fonctionnel d'une page fixe, par élément. */
 export type Parts = Record<string, React.ReactNode>;
 
@@ -82,7 +84,7 @@ export function LiveSections({ sections, data, parts }: { sections: Section[]; d
 }
 
 function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core" }>; data: SectionData }) {
-  const { base } = useStore();
+  const { base, t, money } = useStore();
   switch (s.type) {
     case "hero": {
       const p = data.products.find((x) => x.slug === s.productSlug) ?? data.products[0];
@@ -101,7 +103,7 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
             <Link href={`${base}/produits/${p.slug}`} className="visual sf-glass" aria-label={p.name}>
               <img src={p.images[0].src} srcSet={p.images[0].srcSet} sizes="(max-width: 960px) 92vw, 540px" alt={p.images[0].alt} width={p.images[0].width} height={p.images[0].height} fetchPriority="high" />
               <span className="slats" aria-hidden="true" />
-              <span className="tag sf-glass"><strong style={{ display: "block" }}>{p.name}</strong><span className="sf-muted">Dès {Math.min(...p.variants.map((v) => v.price)).toLocaleString("fr-FR")} FCFA</span></span>
+              <span className="tag sf-glass"><strong style={{ display: "block" }}>{p.name}</strong><span className="sf-muted">{t("Dès {0}", money(Math.min(...p.variants.map((v) => v.price))))}</span></span>
             </Link>
           )}
         </section>
@@ -120,7 +122,7 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
       return (
         <section className="sf-section">
           <div className="sf-wrap">
-            <header><h2 className="sf-h">{s.title}</h2><Link href={`${base}/shop`} className="sf-link">Tout voir <Icon name="arrowRight" size={14} /></Link></header>
+            <header><h2 className="sf-h">{s.title}</h2><Link href={`${base}/shop`} className="sf-link">{t("Tout voir")} <Icon name="arrowRight" size={14} /></Link></header>
             <div className="sf-cats">
               {roots.map((c) => {
                 const p = data.products.find((x) => x.categoryPath.startsWith(c.path));
@@ -128,7 +130,7 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
                   <Link key={c.path} href={`${base}/shop?categorie=${c.path}`} className="sf-cat sf-glass">
                     <h3>{c.name}</h3>
                     <p className="sf-muted">{c.description}</p>
-                    <span className="sf-link">Explorer <Icon name="arrowRight" size={14} /></span>
+                    <span className="sf-link">{t("Explorer")} <Icon name="arrowRight" size={14} /></span>
                     {p?.images[0] && <img src={p.images[0].src} alt="" loading="lazy" />}
                   </Link>
                 );
@@ -158,14 +160,14 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
       return data.posts.length ? (
         <section className="sf-section">
           <div className="sf-wrap">
-            <header><h2 className="sf-h">{s.title}</h2><Link href={`${base}/blog`} className="sf-link">Tous les articles <Icon name="arrowRight" size={14} /></Link></header>
+            <header><h2 className="sf-h">{s.title}</h2><Link href={`${base}/blog`} className="sf-link">{t("Tous les articles")} <Icon name="arrowRight" size={14} /></Link></header>
             <div className="sf-posts">
               {data.posts.slice(0, 3).map((p) => (
                 <Link key={p.slug} href={`${base}/blog/${p.slug}`} className="sf-post sf-glass">
                   <span className="sf-eyebrow">{p.category}</span>
                   <h3>{p.title}</h3>
                   <p className="sf-muted" style={{ fontSize: 14 }}>{p.excerpt.slice(0, 120)}…</p>
-                  <footer><span className="sf-muted">{p.minutes} min de lecture</span><Icon name="arrowRight" size={16} /></footer>
+                  <footer><span className="sf-muted">{t("{0} min de lecture", p.minutes)}</span><Icon name="arrowRight" size={16} /></footer>
                 </Link>
               ))}
             </div>
@@ -185,8 +187,8 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
                 {s.title && <div className="sf-eyebrow">{s.title}</div>}
                 <h2 className="sf-h" style={{ marginTop: 10 }}>{p.name}</h2>
                 <p className="sf-muted">{s.text || p.short}</p>
-                <div className="sf-price" style={{ fontSize: 26, fontWeight: 700, margin: "14px 0" }}>{v.price.toLocaleString("fr-FR")} FCFA</div>
-                <Link href={`${base}/produits/${p.slug}`} className="sf-btn gold lg">Voir le produit <Icon name="arrowRight" size={16} /></Link>
+                <div className="sf-price" style={{ fontSize: 26, fontWeight: 700, margin: "14px 0" }}>{money(v.price)}</div>
+                <Link href={`${base}/produits/${p.slug}`} className="sf-btn gold lg">{t("Voir le produit")} <Icon name="arrowRight" size={16} /></Link>
               </div>
             </div>
           </div>
@@ -235,7 +237,7 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
             <div className="sf-band sf-dark">
               <div>
                 <h2 className="sf-h">{s.title}</h2>
-                <SubscribeForm id="nl-phone" button="Je m'inscris" buttonClass="sf-btn gold" inputClass="sf-input" />
+                <SubscribeForm id="nl-phone" button={t("Je m'inscris")} buttonClass="sf-btn gold" inputClass="sf-input" />
               </div>
               <p className="sf-muted">{s.text}</p>
             </div>
@@ -246,7 +248,7 @@ function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core
 }
 
 function ProductsSection({ title, tabs, limit, data }: { title: string; tabs: boolean; limit: number; data: SectionData }) {
-  const [cat, setCat] = useState("");
+  const { t } = useStore(), [cat, setCat] = useState("");
   const roots = data.categories.filter((c) => !c.parentPath);
   const list = data.products.filter((p) => !cat || p.categoryPath.startsWith(cat)).slice(0, limit);
   return (
@@ -255,7 +257,7 @@ function ProductsSection({ title, tabs, limit, data }: { title: string; tabs: bo
         <header><h2 className="sf-h">{title}</h2></header>
         {tabs && (
           <div className="sf-tabs" role="tablist">
-            <button role="tab" aria-current={!cat} onClick={() => setCat("")}>Tout</button>
+            <button role="tab" aria-current={!cat} onClick={() => setCat("")}>{t("Tout")}</button>
             {roots.map((c) => <button key={c.path} role="tab" aria-current={cat === c.path} onClick={() => setCat(c.path)}>{c.name}</button>)}
           </div>
         )}

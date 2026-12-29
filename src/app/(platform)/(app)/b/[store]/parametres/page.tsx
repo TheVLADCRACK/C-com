@@ -21,6 +21,7 @@ export default async function StoreSettings({ params }: StoreParams) {
               <label className="nx-field"><span>Nom de la boutique</span><input className="nx-input" name="name" defaultValue={store.name} required maxLength={60} /></label>
               <label className="nx-field"><span>Slogan</span><input className="nx-input" name="tagline" defaultValue={store.tagline} maxLength={120} /></label>
               <label className="nx-field"><span>Statut</span><select className="nx-select" name="status" defaultValue={store.status}><option value="active">En ligne</option><option value="draft">Brouillon (invisible au public)</option></select></label>
+              <label className="nx-check"><input type="checkbox" name="english" defaultChecked={store.settings.english} /> Bouton français / anglais sur la boutique</label>
               <div className="nx-field"><span>Adresse</span><span className="mono" style={{ color: "var(--nx-accent)" }}>{storeHost(store.slug)}</span></div>
             </div>
           </section>
@@ -54,11 +55,12 @@ export default async function StoreSettings({ params }: StoreParams) {
           <section className="nx-panel">
             <header><span className="nx-label">Messages WhatsApp en un clic</span></header>
             <div className="nx-card nx-grid">
-              <p className="muted" style={{ fontSize: 13 }}>Variables remplacées automatiquement : <code>{"{prenom}"}</code> <code>{"{nom}"}</code> <code>{"{numero}"}</code> <code>{"{articles}"}</code> <code>{"{total}"}</code> <code>{"{ville}"}</code> <code>{"{boutique}"}</code>. Laissez vide pour revenir au message par défaut.</p>
+              <p className="muted" style={{ fontSize: 13 }}>Variables remplacées automatiquement : <code>{"{prenom}"}</code> <code>{"{nom}"}</code> <code>{"{numero}"}</code> <code>{"{articles}"}</code> <code>{"{total}"}</code> <code>{"{ville}"}</code> <code>{"{boutique}"}</code>, et <code>{"{lien}"}</code> pour la demande d'avis. Laissez vide pour revenir au message par défaut.</p>
               <label className="nx-field"><span>Confirmation de commande</span><textarea className="nx-textarea" name="waConfirm" defaultValue={store.settings.wa.confirm} maxLength={1000} /></label>
               <label className="nx-field"><span>Commande en route</span><textarea className="nx-textarea" name="waShip" defaultValue={store.settings.wa.ship} maxLength={1000} /></label>
               <label className="nx-field"><span>Commande livrée</span><textarea className="nx-textarea" name="waDelivered" defaultValue={store.settings.wa.delivered} maxLength={1000} /></label>
               <label className="nx-field"><span>Relance de panier abandonné</span><textarea className="nx-textarea" name="waCart" defaultValue={store.settings.wa.cart} maxLength={1000} /></label>
+              <label className="nx-field"><span>Demande d'avis</span><textarea className="nx-textarea" name="waReview" defaultValue={store.settings.wa.review} maxLength={1000} /><small>{"{lien}"} ouvre le formulaire d'avis personnel du client.</small></label>
             </div>
           </section>
         </ActionForm>

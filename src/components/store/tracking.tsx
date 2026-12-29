@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useStore } from "./cart";
 import { hasAnyPixel, type PixelIds, validIds } from "@/lib/pixels";
 
 // Pixels publicitaires par boutique (Meta, TikTok, Google). Chargés seulement après consentement,
@@ -73,7 +74,7 @@ type Event =
 export function track(...[name, data]: Event) {
   if (typeof window === "undefined") return;
   const win = w();
-  const cur = "XAF";
+  const cur = "XAF"; // les montants suivis restent en FCFA, comme la comptabilité
   const items = data && "items" in data ? data.items : data && "id" in data ? [data] : [];
   const value = data && "value" in data ? data.value : undefined;
   const eventID = data && "orderNumber" in data ? data.orderNumber : undefined; // déduplication avec l'API serveur (étape B)
@@ -115,7 +116,7 @@ export function track(...[name, data]: Event) {
 
 /** Charge les pixels après consentement et suit chaque changement de page. */
 export function Tracking({ ids }: { ids: Ids }) {
-  const safe = validIds(ids);
+  const { t } = useStore(), safe = validIds(ids);
   const any = hasAnyPixel(safe);
   const [consent, setConsent] = useState<"yes" | "no" | null>(null);
   const path = usePathname();
@@ -130,11 +131,11 @@ export function Tracking({ ids }: { ids: Ids }) {
   if (!any || consent) return null;
   const choose = (v: "yes" | "no") => { try { localStorage.setItem(CONSENT, v); } catch {} setConsent(v); };
   return (
-    <div role="dialog" aria-label="Mesure d'audience" className="sf-glass" style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 380, borderRadius: 18, padding: 16, display: "grid", gap: 12, fontSize: 13.5 }}>
-      <p>Nous utilisons des outils de mesure (Meta, TikTok, Google) pour améliorer nos publicités. Aucune donnée de commande nominative ne leur est transmise.</p>
+    <div role="dialog" aria-label={t("Mesure d'audience")} className="sf-glass" style={{ position: "fixed", left: 16, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 380, borderRadius: 18, padding: 16, display: "grid", gap: 12, fontSize: 13.5 }}>
+      <p>{t("Nous utilisons des outils de mesure (Meta, TikTok, Google) pour améliorer nos publicités. Aucune donnée de commande nominative ne leur est transmise.")}</p>
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="sf-btn primary sm" onClick={() => choose("yes")}>Accepter</button>
-        <button className="sf-btn light sm" onClick={() => choose("no")}>Refuser</button>
+        <button className="sf-btn primary sm" onClick={() => choose("yes")}>{t("Accepter")}</button>
+        <button className="sf-btn light sm" onClick={() => choose("no")}>{t("Refuser")}</button>
       </div>
     </div>
   );

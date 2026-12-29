@@ -9,7 +9,7 @@ export default async function Reviews({ params }: StoreParams) {
   const reviews = await getReviews(store);
   return (
     <>
-      <div className="nx-head"><div><h1>Avis clients</h1><p>Un client livré peut donner son avis depuis le suivi de sa commande : relisez-le, puis publiez-le. Vous pouvez aussi recopier ceux reçus par WhatsApp ou par appel, avec leur accord.</p></div></div>
+      <div className="nx-head"><div><h1>Avis clients</h1><p>Sur une commande livrée, « Demander un avis » envoie au client son lien personnel. Son avis paraît aussitôt avec la mention « Achat vérifié » ; vous pouvez le masquer. Vous pouvez aussi recopier un avis reçu autrement, avec l'accord du client.</p></div></div>
       <ReviewsAdmin storeSlug={store.slug} initial={reviews.filter((r) => r.storeSlug === store.slug)} products={products.map(({ slug, name }) => ({ slug, name }))} />
     </>
   );

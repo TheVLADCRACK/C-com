@@ -28,3 +28,10 @@ self.addEventListener("notificationclick", (e) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// Alerte reçue outil fermé. Même étiquette que celle de l'outil ouvert : jamais deux fois la même à l'écran.
+self.addEventListener("push", (e) => {
+  let n = {};
+  try { n = e.data.json(); } catch { /* contenu illisible : alerte générique */ }
+  e.waitUntil(self.registration.showNotification(n.title || "C-com", { body: n.body || "Ouvrez l'outil pour voir l'alerte.", tag: `nx-${n.id || "0"}`, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link: n.link || "/" } }));
+});

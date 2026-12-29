@@ -4,19 +4,19 @@ import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon } from "@/components/ui/icons";
 import { dateFr } from "@/lib/format";
 
-export const metadata = { title: "Conseils et guides", description: "Guides pratiques : énergie, maison, soins. Des réponses vérifiées, sans promesse exagérée." };
+export const generateMetadata = async ({ params }: FrontParams) => { const { t } = await loadFront(params); return { title: t("Conseils et guides"), description: t("Guides pratiques : énergie, maison, soins. Des réponses vérifiées, sans promesse exagérée.") }; };
 
 export default async function Blog({ params, searchParams }: FrontParams & { searchParams: Promise<Live> }) {
-  const ctx = await loadFront(params), { base, posts } = ctx;
+  const ctx = await loadFront(params), { base, posts, t, lang } = ctx;
   const [first, ...rest] = posts;
   const page = (
     <div className="sf-page">
       <div className="sf-wrap">
-        <div className="sf-pagehead sf-ct"><div className="sf-eyebrow">Le blog</div><h1 className="sf-h" style={{ marginTop: 8 }}>Conseils et <em>guides</em></h1></div>
+        <div className="sf-pagehead sf-ct"><div className="sf-eyebrow">{t("Le blog")}</div><h1 className="sf-h" style={{ marginTop: 8 }}>{t("Conseils et guides")}</h1></div>
         {first && (
           <Link href={`${base}/blog/${first.slug}`} className="sf-band sf-dark" style={{ marginTop: 28 }}>
             <div><span className="sf-eyebrow">{first.category}</span><h2 className="sf-h" style={{ marginTop: 10 }}>{first.title}</h2></div>
-            <div><p className="sf-muted">{first.excerpt}</p><span className="sf-link" style={{ marginTop: 16 }}>Lire l'article <Icon name="arrowRight" size={14} /></span></div>
+            <div><p className="sf-muted">{first.excerpt}</p><span className="sf-link" style={{ marginTop: 16 }}>{t("Lire l'article")} <Icon name="arrowRight" size={14} /></span></div>
           </Link>
         )}
         <div className="sf-posts" style={{ marginTop: 22 }}>
@@ -25,7 +25,7 @@ export default async function Blog({ params, searchParams }: FrontParams & { sea
               <span className="sf-eyebrow">{p.category}</span>
               <h3>{p.title}</h3>
               <p className="sf-muted" style={{ fontSize: 14 }}>{p.excerpt.slice(0, 130)}…</p>
-              <footer><span className="sf-muted">{dateFr(p.publishedAt)} · {p.minutes} min</span><Icon name="arrowRight" size={16} /></footer>
+              <footer><span className="sf-muted">{dateFr(p.publishedAt, lang)} · {p.minutes} min</span><Icon name="arrowRight" size={16} /></footer>
             </Link>
           ))}
         </div>

@@ -21,6 +21,7 @@ export default async function Products({ params, searchParams }: StoreParams & {
       <div className="nx-head">
         <div><h1>Produits</h1><p>{products.length} produit{products.length > 1 ? "s" : ""}, {products.reduce((n, p) => n + p.variants.length, 0)} variantes.</p></div>
         <div className="actions"><Link className="nx-btn" href={`${base}/editeur?page=_produit`}><Icon name="layout" size={16} /> Modèle de page produit</Link>
+          <Link className="nx-btn" href={`${base}/produits/importer`}><Icon name="upload" size={16} /> Importer</Link>
           <Link href={`${base}/produits/nouveau`} className="nx-btn dark"><Icon name="plus" size={16} /> Ajouter un produit</Link>
         </div>
       </div>

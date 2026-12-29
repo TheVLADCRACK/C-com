@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { NewsBand } from "@/components/store/band";
 import { Carousel } from "@/components/store/carousel";
-import { loadFront, type FrontParams } from "@/components/store/ctx";
+import { loadFront, titled, type FrontParams } from "@/components/store/ctx";
 import { ProductCard } from "@/components/store/product-card";
 import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon, type IconName } from "@/components/ui/icons";
 
-export const metadata = { title: "Shop" };
+export const generateMetadata = titled("Shop");
 
 const PER_PAGE = 9;
 const ICONS: Record<string, IconName> = { energie: "zap", maison: "store", beaute: "sparkle" };
@@ -14,7 +14,7 @@ const ICONS: Record<string, IconName> = { energie: "zap", maison: "store", beaut
 type SP = { categorie?: string; tri?: string; page?: string } & Live;
 
 export default async function Shop({ params, searchParams }: FrontParams & { searchParams: Promise<SP> }) {
-  const ctx = await loadFront(params), { store, base, data } = ctx;
+  const ctx = await loadFront(params), { store, base, data, t } = ctx;
   const sp = await searchParams;
   const cat = data.categories.find((c) => c.path === sp.categorie);
   let list = data.products.filter((p) => !cat || p.categoryPath === cat.path || p.categoryPath.startsWith(`${cat.path}/`));
@@ -30,9 +30,9 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
   };
   const roots = data.categories.filter((c) => !c.parentPath);
   const filters: { key: string; label: string; icon: IconName }[] = [
-    { key: "nouveautes", label: "Nouveautés", icon: "sparkle" },
-    { key: "ventes", label: "Meilleures ventes", icon: "star" },
-    { key: "promotions", label: "En promotion", icon: "tag" },
+    { key: "nouveautes", label: t("Nouveautés"), icon: "sparkle" },
+    { key: "ventes", label: t("Meilleures ventes"), icon: "star" },
+    { key: "promotions", label: t("En promotion"), icon: "tag" },
   ];
   const nums = Array.from({ length: pages }, (_, i) => i + 1);
   const grid = (
@@ -43,19 +43,19 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
       </section>
       <div className="sf-wrap">
         <div className="sf-shopbar">
-          <h1 className="sf-t sf-ct">{cat ? cat.name : "Tout ce qu'il vous faut"}</h1>
+          <h1 className="sf-t sf-ct">{cat ? cat.name : t("Tout ce qu'il vous faut")}</h1>
           <form action={`${base}/recherche`} role="search">
             <Icon name="search" size={16} />
-            <label className="sr-only" htmlFor="shop-q">Rechercher</label>
-            <input id="shop-q" name="q" placeholder={`Rechercher sur ${store.name}`} />
-            <button className="sf-btn primary" type="submit">Rechercher</button>
+            <label className="sr-only" htmlFor="shop-q">{t("Rechercher")}</label>
+            <input id="shop-q" name="q" placeholder={t("Rechercher sur {0}", store.name)} />
+            <button className="sf-btn primary" type="submit">{t("Rechercher")}</button>
           </form>
         </div>
         <div className="sf-shop">
-          <nav className="sf-tree" aria-label="Catégories">
-            <h2>Catégories</h2>
+          <nav className="sf-tree" aria-label={t("Catégories")}>
+            <h2>{t("Catégories")}</h2>
             <Link href={href({ categorie: undefined, page: undefined })} aria-current={!cat && !sp.tri ? "page" : undefined}>
-              <Icon name="box" size={16} /> Tous les produits <span className="sf-count">{data.products.length}</span>
+              <Icon name="box" size={16} /> {t("Tous les produits")} <span className="sf-count">{data.products.length}</span>
             </Link>
             {roots.map((r) => {
               const kids = data.categories.filter((c) => c.parentPath === r.path);
@@ -83,12 +83,12 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
             {shown.length ? (
               <div className="sf-grid">{shown.map((p, i) => <ProductCard key={p.slug} p={p} priority={i < 3} />)}</div>
             ) : (
-              <div className="sf-empty sf-glass"><strong>Aucun produit pour ce filtre pour le moment.</strong><Link href={`${base}/shop`} className="sf-btn light">Voir tous les produits</Link></div>
+              <div className="sf-empty sf-glass"><strong>{t("Aucun produit pour ce filtre pour le moment.")}</strong><Link href={`${base}/shop`} className="sf-btn light">{t("Voir tous les produits")}</Link></div>
             )}
             <nav className="sf-pager" aria-label="Pagination">
-              <Link href={href({ page: String(page - 1) })} aria-disabled={page <= 1}><Icon name="arrowLeft" size={15} /> Précédent</Link>
+              <Link href={href({ page: String(page - 1) })} aria-disabled={page <= 1}><Icon name="arrowLeft" size={15} /> {t("Précédent")}</Link>
               <span className="nums">{nums.map((n) => <Link key={n} href={href({ page: String(n) })} aria-current={n === page ? "page" : undefined}>{n}</Link>)}</span>
-              <Link href={href({ page: String(page + 1) })} aria-disabled={page >= pages}>Suivant <Icon name="arrowRight" size={15} /></Link>
+              <Link href={href({ page: String(page + 1) })} aria-disabled={page >= pages}>{t("Suivant")} <Icon name="arrowRight" size={15} /></Link>
             </nav>
           </div>
         </div>
@@ -97,9 +97,9 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
   );
   const parts = {
     page: grid,
-    recommandations: data.products.length ? <div className="sf-wrap"><Carousel title="Nos recommandations">{data.products.map((p) => <ProductCard key={p.slug} p={p} />)}</Carousel></div> : null,
+    recommandations: data.products.length ? <div className="sf-wrap"><Carousel title={t("Nos recommandations")}>{data.products.map((p) => <ProductCard key={p.slug} p={p} />)}</Carousel></div> : null,
     inscription: <div className="sf-wrap"><NewsBand storeName={store.name} tagline={store.tagline.replace(/\.$/, "")} /></div>,
   };
-  const name = cat?.name ?? "Boutique";
+  const name = cat?.name ?? t("Boutique");
   return <TemplatePage slug="_shop" {...ctx} data={{ ...data, tokens: { titre: name, categorie: name, chemin: cat?.path ?? "" } }} live={sp.apercu === "1"} parts={parts} />;
 }

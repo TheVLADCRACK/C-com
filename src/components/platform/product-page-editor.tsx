@@ -40,6 +40,8 @@ export function ProductPageEditor({ storeSlug, initial }: { storeSlug: string; i
           <div className="nx-card nx-grid">
             <label className="nx-check"><input type="checkbox" checked={p.addToCart} onChange={(e) => setP({ ...p, addToCart: e.target.checked })} /> Bouton « Ajouter au panier »</label>
             <label className="nx-check"><input type="checkbox" checked={p.buyNow} onChange={(e) => setP({ ...p, buyNow: e.target.checked })} /> Bouton « Acheter maintenant »</label>
+            <label className="nx-check"><input type="checkbox" checked={p.whatsapp} onChange={(e) => setP({ ...p, whatsapp: e.target.checked })} /> Bouton « Commander sur WhatsApp »</label>
+            <small className="muted">Le bouton WhatsApp demande un numéro WhatsApp dans les paramètres.</small>
           </div>
         </section>
         <section className="nx-panel">

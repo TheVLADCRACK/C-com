@@ -494,10 +494,6 @@
 .sf-promofield p { display: flex; align-items: center; gap: 6px; margin: 0; }
 .sf-promofield p button { margin-left: auto; min-height: 32px; border: 0; background: none; color: inherit; text-decoration: underline; }
 .sf-promofield .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.sf-reviewform { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
-.sf-reviewform .stars { display: flex; }
-.sf-reviewform .stars button { width: 44px; height: 44px; border: 0; background: none; font-size: 26px; color: var(--line); }
-.sf-reviewform .stars button[data-on="true"] { color: var(--accent-deep); }
 .tb-promo { display: grid; gap: 14px; justify-items: start; }
 .tb-promo > * { margin: 0; }
 .tb-center .tb-promo { justify-items: center; }
@@ -510,3 +506,73 @@
 .tb-review footer { font-size: 14px; font-weight: 600; }
 .tb-review footer small { display: block; font-weight: 400; opacity: 0.72; }
 .sf-sum .sf-price { text-align: right; }
+
+/* Choix du visiteur : pays et langue */
+.sf-visitor { display: flex; align-items: center; gap: 8px; }
+.sf-visitor[aria-busy="true"] { opacity: 0.6; }
+.sf-visitor.desk { display: none; }
+.sf-visitor select { min-height: 36px; max-width: 150px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass-strong); font-size: 13px; }
+.sf-visitor button { display: inline-flex; min-height: 36px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass-strong); font-size: 12.5px; font-weight: 600; }
+.sf-visitor button span { display: grid; place-items: center; min-width: 32px; border-radius: 7px; color: var(--muted); }
+.sf-visitor button [data-on] { background: var(--night); color: var(--on-night); }
+.sf-drawer .sf-visitor { padding: 12px; border-top: 1px solid var(--line); margin-top: 6px; }
+.sf-drawer .sf-visitor :is(select, button) { min-height: 44px; }
+.sf-drawer .sf-visitor select { flex: 1; max-width: none; font-size: 16px; }
+.sf-drawer .sf-visitor button span { min-width: 44px; }
+@media (min-width: 900px) { .sf-visitor.desk { display: flex; } }
+
+/* Fenêtre avec image */
+.sf-pop > img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.sf-pop[data-kind="annonce"] > img { aspect-ratio: 4 / 3; }
+.sf-pop > img + div { position: static; padding-top: 22px; }
+.sf-pop > img + div .sf-iconbtn { background: var(--bg); }
+.sf-pop form { display: grid; gap: 10px; width: 100%; }
+
+/* Saisie courte et bouton sur une ligne */
+.sf-promofield .sf-field .row, .sf-alert .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.sf-promofield p button:only-of-type { margin-left: 0; padding: 0; font-weight: 600; }
+.sf-promofield p b + button:only-of-type { margin-left: auto; }
+
+/* Offres d'une fiche produit */
+.sf-offers { display: grid; gap: 10px; }
+.sf-offers > div { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: min(var(--radius), 16px); }
+.sf-offers p, .sf-gift { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 14px; }
+.sf-offers p span { flex-basis: 100%; color: var(--muted); }
+.sf-offers svg, .sf-gift svg { color: var(--accent-deep); flex: none; }
+.sf-offers .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.sf-offers .tiers button { display: grid; gap: 2px; justify-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: min(var(--radius), 12px); background: var(--glass-strong); text-align: left; font-size: 14px; }
+.sf-offers .tiers button:hover { border-color: var(--ink); }
+.sf-offers .tiers button:disabled { opacity: 0.45; }
+.sf-offers .tiers span { color: var(--ok); font-weight: 600; }
+.sf-offers small { color: var(--muted); font-size: 12.5px; }
+.sf-offers ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.sf-offers li { display: flex; align-items: center; gap: 10px; }
+.sf-offers li img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+.sf-offers .sf-btn { white-space: normal; padding-block: 8px; line-height: 1.3; }
+.sf-offers > div { min-width: 0; }
+.sf-gift { color: var(--ok); font-weight: 600; }
+.sf-companion { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: min(var(--radius), 14px); font-size: 14px; }
+.sf-companion img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; }
+.sf-companion > span { display: grid; }
+.sf-companion small { color: var(--muted); }
+.sf-companion b { font-weight: 600; }
+.sf-variants [data-out] { opacity: 0.55; text-decoration: line-through; }
+.sf-alert { display: grid; gap: 6px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: min(var(--radius), 14px); font-size: 14px; }
+p.sf-alert { display: flex; align-items: center; color: var(--ok); }
+
+/* Demande d'avis */
+.sf-reviewcard { width: min(560px, 100%); margin-inline: auto; justify-items: stretch; }
+.sf-reviewcard > * { margin: 0; }
+.sf-reviewcard .sf-h { font-size: clamp(26px, 6vw, 34px); }
+.sf-reviewcard .product { width: 96px; height: 96px; object-fit: cover; border-radius: 16px; }
+.sf-reviewcard .ok { color: var(--ok); }
+.sf-reviewcard .stars { display: flex; margin-left: -8px; }
+.sf-reviewcard .stars button { width: 52px; height: 52px; border: 0; background: none; font-size: 34px; line-height: 1; color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.sf-reviewcard .stars button[data-on="true"] { color: var(--accent-deep); }
+.sf-photo { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 14px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.sf-photo:focus-within { outline: 2px solid var(--accent-deep); outline-offset: 2px; }
+.sf-photo small { display: block; color: var(--muted); font-weight: 400; }
+.sf-photo img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; }
+.sf-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tb-review img.face, .sf-review img.face { width: 44px; height: 44px; aspect-ratio: 1; border-radius: 50%; }
+.tb-review footer em, .sf-review footer em { display: inline-block; margin-left: 8px; color: var(--ok); font-style: normal; font-size: 12.5px; }

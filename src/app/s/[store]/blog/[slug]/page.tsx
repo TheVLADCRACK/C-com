@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Pick<P, "params">): Promise<M
 }
 
 export default async function Article({ params, searchParams }: P) {
-  const ctx = await loadFront(params), { base, data, store, posts } = ctx, { slug } = await params;
+  const ctx = await loadFront(params), { base, data, store, posts, t, lang } = ctx, { slug } = await params;
   const post = posts.find((x) => x.slug === slug);
   if (!post) notFound();
   const products = data.products.filter((p) => post.productSlugs.includes(p.slug));
@@ -22,14 +22,14 @@ export default async function Article({ params, searchParams }: P) {
   const page = (
     <div className="sf-wrap">
       <article className="sf-article">
-        <Link href={`${base}/blog`} className="sf-muted" style={{ fontSize: 14 }}>← Tous les articles</Link>
+        <Link href={`${base}/blog`} className="sf-muted" style={{ fontSize: 14 }}>← {t("Tous les articles")}</Link>
         <div className="sf-ct"><div className="sf-eyebrow" style={{ marginTop: 20 }}>{post.category}</div><h1 className="sf-h">{post.title}</h1></div>
-        <p className="sf-muted" style={{ marginBottom: 28 }}>{dateFr(post.publishedAt)} · {post.minutes} min de lecture</p>
+        <p className="sf-muted" style={{ marginBottom: 28 }}>{dateFr(post.publishedAt, lang)} · {t("{0} min de lecture", post.minutes)}</p>
         {/* HTML issu de Markdown assaini par liste blanche côté serveur (renderMarkdown). */}
         <div className="sf-prose" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
         {post.sources.length > 0 && (
           <aside className="sf-panel sf-glass" style={{ marginTop: 32 }}>
-            <h2>Sources</h2>
+            <h2>{t("Sources")}</h2>
             <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 14 }}>
               {post.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener nofollow" style={{ textDecoration: "underline" }}>{s.title || s.url}</a></li>)}
             </ul>
@@ -41,7 +41,7 @@ export default async function Article({ params, searchParams }: P) {
   const cited = products.length > 0 ? (
     <div className="sf-wrap">
         <section className="sf-section" style={{ paddingTop: 0 }}>
-          <h2 className="sf-h" style={{ fontSize: 36, marginBottom: 20 }}>Produit cité</h2>
+          <h2 className="sf-h" style={{ fontSize: 36, marginBottom: 20 }}>{t("Produit cité")}</h2>
           <div className="sf-grid">{products.map((p) => <ProductCard key={p.slug} p={p} />)}</div>
         </section>
     </div>

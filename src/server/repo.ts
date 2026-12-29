@@ -2,6 +2,10 @@ import "server-only";
 // Lecture des données d'une boutique (schéma ecom). Chaque requête filtre par store_id ; mises en cache par requête HTTP (React cache).
 import { cache } from "react";
 import { one, q } from "@/lib/db";
+import { type Checkout, withCheckout } from "@/lib/checkout";
+import { isCountry } from "@/lib/countries";
+import type { Dict } from "@/lib/i18n";
+import type { Popup } from "@/lib/popup";
 import type { Promo } from "@/lib/promo";
 import type { Books, Lot } from "@/lib/finance";
 import { doualaIso } from "@/lib/format";
@@ -11,8 +15,8 @@ import { renderMarkdown } from "./content";
 import { availability } from "./stock";
 
 export type Lists = { chargeCategories: string[]; paymentMethods: string[]; couriers: string[]; adPlatforms: string[]; cancelReasons: string[]; lossReasons: string[] };
-export type WaTemplates = { confirm: string; ship: string; delivered: string; cart: string };
-export type StoreSettings = { eurRate: number; taxRate: number; lowStock: number; withdrawRate: number; stateTax: number; cartDelay: number; wa: WaTemplates; productPage: ProductPage; lists: Lists };
+export type WaTemplates = { confirm: string; ship: string; delivered: string; cart: string; review: string };
+export type StoreSettings = { eurRate: number; taxRate: number; lowStock: number; withdrawRate: number; stateTax: number; cartDelay: number; wa: WaTemplates; productPage: ProductPage; checkout: Checkout; /** Pays livrés, le premier est celui par défaut. */ countries: string[]; /** Bouton FR / EN sur la boutique. */ english: boolean; lists: Lists };
 export type StoreFull = Store & { settings: StoreSettings };
 
 type StoreRow = { id: string; slug: string; name: string; tagline: string; status: Store["status"]; logo: string; favicon: string; hero_image: string | null; theme: StoreTheme; sections: Section[]; contact: Partial<Store["contact"]>; social: Partial<Store["social"]>; tracking: Partial<Store["tracking"]>; settings: Partial<StoreSettings>; currency: "XAF"; created_at: Date };
@@ -26,18 +30,19 @@ const DEFAULT_LISTS: Lists = {
   lossReasons: ["Casse", "Produit défectueux", "Vol", "Offert", "Autre"],
 };
 
-/** Messages WhatsApp en un clic. Variables : {prenom} {nom} {numero} {total} {ville} {boutique} {articles} {suivi}. */
+/** Messages WhatsApp en un clic. Variables : {prenom} {nom} {numero} {total} {ville} {boutique} {articles} {lien}. */
 export const DEFAULT_WA: WaTemplates = {
   confirm: "Bonjour {prenom}, ici {boutique}. Nous confirmons votre commande {numero} : {articles}, total {total}, livraison à {ville}. Pouvez-vous nous confirmer votre disponibilité ?",
   ship: "Bonjour {prenom}, votre commande {numero} est en route. Le livreur vous appellera avant d'arriver. Merci de garder {total} prêts si vous payez à la livraison.",
   delivered: "Bonjour {prenom}, votre commande {numero} a bien été livrée. Merci pour votre confiance ! — {boutique}",
   cart: "Bonjour {prenom}, ici {boutique}. Vous avez commencé une commande ({articles}, {total}) sans la valider. Souhaitez-vous que nous la finalisions ensemble ?",
+  review: "Bonjour {prenom}, merci pour votre achat chez {boutique}. Que pensez-vous de {articles} ? Donnez votre avis en une minute ici : {lien}",
 };
 
 /** {delai} dans une garantie = délai de livraison le plus court des villes desservies. */
 export const DEFAULT_PRODUCT_PAGE: ProductPage = {
   sections: (["assure", "benefits", "blocks", "howto", "reviews", "faq", "related"] as const).map((key) => ({ key, enabled: true })),
-  addToCart: true, buyNow: true,
+  addToCart: true, buyNow: true, whatsapp: true,
   assure: [{ icon: "cash", text: "Paiement à la livraison" }, { icon: "truck", text: "Livré en {delai}" }, { icon: "phone", text: "Appel de confirmation" }, { icon: "refresh", text: "Échange sous 7 jours" }],
 };
 /** Modèle enregistré complété : une section ajoutée plus tard apparaît à la fin, activée. */
@@ -53,7 +58,8 @@ const toStore = (r: StoreRow): StoreFull => ({
   settings: {
     eurRate: Number(r.settings.eurRate ?? 656), taxRate: Number(r.settings.taxRate ?? 0.25), lowStock: Number(r.settings.lowStock ?? 5),
     withdrawRate: Number(r.settings.withdrawRate ?? 0.01), stateTax: Number(r.settings.stateTax ?? 54), cartDelay: Number(r.settings.cartDelay ?? 30),
-    wa: { ...DEFAULT_WA, ...r.settings.wa }, productPage: withDefaults(r.settings.productPage), lists: { ...DEFAULT_LISTS, ...r.settings.lists },
+    wa: { ...DEFAULT_WA, ...r.settings.wa }, productPage: withDefaults(r.settings.productPage), checkout: withCheckout(r.settings.checkout),
+    countries: r.settings.countries?.filter(isCountry).length ? r.settings.countries.filter(isCountry) : ["CM"], english: r.settings.english ?? true, lists: { ...DEFAULT_LISTS, ...r.settings.lists },
   },
 });
 
@@ -78,7 +84,7 @@ export const getOrders = cache(async (storeId: string): Promise<Order[]> => {
     id: o.id, number: o.number, storeSlug: "", placedAt: iso(o.placed_at)!, status: o.status, paymentStatus: o.payment_status, fulfillmentStatus: o.fulfillment_status,
     paymentMethod: o.payment_method, customer: { firstName: "", lastName: "", phone: "", ...o.customer }, city: o.city, neighborhood: o.neighborhood, landmark: o.landmark,
     lines: (L.get(o.id) ?? []).map((l) => ({ sku: l.sku, name: l.name, variant: l.variant, unitPrice: l.unit_price, quantity: l.quantity })),
-    subtotal: o.subtotal, shipping: o.shipping, total: o.total, discount: o.discount || undefined, promo: o.promo || undefined, promotionId: o.promotion_id ?? undefined, paymentFee: o.payment_fee || undefined,
+    subtotal: o.subtotal, shipping: o.shipping, total: o.total, country: o.country, cur: { code: o.currency, rate: Number(o.rate) }, extra: o.extra, discount: o.discount || undefined, promo: o.promo || undefined, promotionId: o.promotion_id ?? undefined, paymentFee: o.payment_fee || undefined,
     courier: o.courier ?? undefined, courierFee: o.courier_fee ?? undefined, deliveredAt: iso(o.delivered_at), settled: o.settled, source: o.source ?? undefined,
     cancelReason: o.cancel_reason ?? undefined, note: o.note || undefined, archived: o.archived || undefined,
     events: [],
@@ -128,15 +134,15 @@ export const getCatalog = cache(async (storeId: string, archived = false) => {
     id: p.id, slug: p.slug, name: p.name, status: p.status, categoryPath: p.category_path, brand: p.brand, short: p.short, tag: p.tag,
     images: images.filter((i) => i.product_id === p.id).map((i) => ({ src: i.src, srcSet: i.src_set, alt: i.alt, width: i.width, height: i.height, kind: i.kind })),
     variants: variants.filter((v) => v.product_id === p.id).map((v) => ({ id: v.id, sku: v.sku, title: v.title, price: v.price, compareAt: v.compare_at, available: stock.get(v.sku) ?? 0 })),
-    soldOutWhenEmpty: p.sold_out_when_empty ?? true, specs: p.specs, body: p.body as ProductBlock[], seoTitle: p.seo_title, seoDescription: p.seo_description,
+    soldOutWhenEmpty: p.sold_out_when_empty ?? true, companion: p.companion, specs: p.specs, body: p.body as ProductBlock[], seoTitle: p.seo_title, seoDescription: p.seo_description,
   }));
   return { categories, products: list };
 });
 
 export const getCities = cache(async (storeId: string, all = false): Promise<(City & { active: boolean })[]> =>
-  (await q<{ id: string; name: string; fee: number; eta_min: number; eta_max: number; neighborhoods: string[]; active: boolean }>(
-    `SELECT id, name, fee, eta_min, eta_max, neighborhoods, active FROM ecom.cities WHERE store_id = $1 ${all ? "" : "AND active"} ORDER BY position`, [storeId]))
-    .map((c) => ({ id: c.id, name: c.name, fee: c.fee, etaMin: c.eta_min, etaMax: c.eta_max, neighborhoods: c.neighborhoods, active: c.active })));
+  (await q<{ id: string; country: string; name: string; fee: number; eta_min: number; eta_max: number; neighborhoods: string[]; active: boolean }>(
+    `SELECT id, country, name, fee, eta_min, eta_max, neighborhoods, active FROM ecom.cities WHERE store_id = $1 ${all ? "" : "AND active"} ORDER BY position`, [storeId]))
+    .map((c) => ({ id: c.id, country: c.country, name: c.name, fee: c.fee, etaMin: c.eta_min, etaMax: c.eta_max, neighborhoods: c.neighborhoods, active: c.active })));
 
 export const getMessages = cache(async (store: Store): Promise<ContactMessage[]> =>
   (await q<{ id: string; name: string; phone: string; message: string; handled: boolean; created_at: Date }>("SELECT id, name, phone, message, handled, created_at FROM ecom.messages WHERE store_id = $1 ORDER BY created_at DESC LIMIT 500", [store.id]))
@@ -156,17 +162,17 @@ export const getCustomerNotes = cache(async (storeId: string) => new Map((await 
 
 export const getReviews = cache(async (store: Store): Promise<Review[]> =>
   (await q<Record<string, any>>("SELECT * FROM ecom.reviews WHERE store_id = $1 ORDER BY created_at DESC", [store.id])) // eslint-disable-line @typescript-eslint/no-explicit-any
-    .map((r) => ({ id: r.id, storeSlug: store.slug, productSlug: r.product_slug, name: r.name, city: r.city, rating: r.rating, text: r.text, photo: r.photo, source: r.source, consent: r.consent, published: r.published, createdAt: r.created_at.toISOString() })));
+    .map((r) => ({ id: r.id, storeSlug: store.slug, productSlug: r.product_slug, name: r.name, city: r.city, rating: r.rating, text: r.text, photo: r.photo, avatar: r.avatar, source: r.source, consent: r.consent, published: r.published, createdAt: r.created_at.toISOString() })));
 
 type PostRow = { slug: string; title: string; excerpt: string; category: string; body_md: string; sources: Post["sources"]; product_slugs: string[]; minutes: number; published_at: Date; status: string };
-const toPost = (p: PostRow): Post & { status: string } => ({ status: p.status, slug: p.slug, title: p.title, excerpt: p.excerpt, category: p.category, publishedAt: p.published_at.toISOString(), minutes: p.minutes, bodyHtml: renderMarkdown(p.body_md), sources: p.sources, productSlugs: p.product_slugs });
+const toPost = (p: PostRow): Post & { status: string } => ({ status: p.status, slug: p.slug, title: p.title, excerpt: p.excerpt, category: p.category, publishedAt: p.published_at.toISOString(), minutes: p.minutes, bodyMd: p.body_md, bodyHtml: renderMarkdown(p.body_md), sources: p.sources, productSlugs: p.product_slugs });
 export const getPosts = cache(async (storeId: string, all = false) =>
   (await q<PostRow>(`SELECT * FROM ecom.posts WHERE store_id = $1 ${all ? "" : "AND status = 'published' AND published_at <= now()"} ORDER BY published_at DESC`, [storeId])).map(toPost));
 export const getPostBySlug = cache(async (storeId: string, slug: string) => {
   const r = await q<PostRow>("SELECT * FROM ecom.posts WHERE store_id = $1 AND slug = $2", [storeId, slug]);
-  return r[0] ? { ...toPost(r[0]), bodyMd: r[0].body_md } : null;
+  return r[0] ? toPost(r[0]) : null;
 });
-export const getPages = cache(async (storeId: string): Promise<(Page & { bodyMd: string })[]> =>
+export const getPages = cache(async (storeId: string): Promise<Page[]> =>
   (await q<{ slug: string; title: string; body_md: string; sections: Section[] }>("SELECT slug, title, body_md, sections FROM ecom.pages WHERE store_id = $1 ORDER BY title", [storeId])).map((p) => ({ slug: p.slug, title: p.title, bodyHtml: renderMarkdown(p.body_md), bodyMd: p.body_md, sections: p.sections })));
 /** Titres et adresses seulement : menus et pied de page, sans les pages fixes composées (« _shop »…). */
 export const getPageLinks = cache((storeId: string) => q<{ slug: string; title: string }>("SELECT slug, title FROM ecom.pages WHERE store_id = $1 AND NOT starts_with(slug, '_') ORDER BY title", [storeId]));
@@ -198,14 +204,22 @@ export const getSoldBySku = cache(async (storeId: string) =>
      WHERE l.store_id = $1 AND o.status = 'completed' GROUP BY l.sku`, [storeId])).map((r) => [r.sku, Number(r.qty)])));
 
 /** Suivi public : numéro ET téléphone exigés (jamais de lecture par simple identifiant). Ne renvoie que l'utile au client. */
-export async function findOrderForTracking(storeId: string, number: string, phone: string) {
-  const r = await q<{ number: string; placed_at: Date; status: Order["status"]; city: string; total: number; payment_status: Order["paymentStatus"]; to_review: { slug: string; name: string }[] }>(
-    `SELECT number, placed_at, status, city, total, payment_status, CASE WHEN status = 'completed' THEN coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('slug', p.slug, 'name', p.name))
+export async function findOrderForTracking(storeId: string, number: string, phones: string[]) {
+  const r = await q<{ number: string; placed_at: Date; status: Order["status"]; city: string; lines: { price: number; qty: number }[]; shipping: number; discount: number; fee: number; currency: string; rate: string; payment_status: Order["paymentStatus"]; to_review: { slug: string; name: string }[] }>(
+    `SELECT number, placed_at, status, city, shipping, discount, payment_fee fee, currency, rate, payment_status, (SELECT coalesce(jsonb_agg(jsonb_build_object('price', unit_price, 'qty', quantity)), '[]') FROM ecom.order_lines WHERE order_id = o.id) lines, CASE WHEN status = 'completed' THEN coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('slug', p.slug, 'name', p.name))
        FROM ecom.order_lines l JOIN ecom.variants v ON v.store_id = l.store_id AND v.sku = l.sku JOIN ecom.products p ON p.id = v.product_id
        WHERE l.order_id = o.id AND NOT EXISTS (SELECT 1 FROM ecom.reviews r WHERE r.order_id = o.id AND r.product_slug = p.slug)), '[]') ELSE '[]' END to_review
-     FROM ecom.orders o WHERE store_id = $1 AND number = $2 AND customer ->> 'phone' = $3`, [storeId, number, phone]);
-  return r[0] ?? null;
+     FROM ecom.orders o WHERE store_id = $1 AND number = $2 AND customer ->> 'phone' = ANY($3::text[])`, [storeId, number, phones]);
+  return r[0] ? { ...r[0], cur: { code: r[0].currency, rate: Number(r[0].rate) } } : null;
 }
+
+/** Produits d'une commande livrée, avec ceux qui attendent encore un avis. Le lien signé a été vérifié avant. */
+export const getReviewable = (storeId: string, number: string) =>
+  q<{ slug: string; name: string; image: string | null; done: boolean; first_name: string; last_name: string }>(
+    `SELECT DISTINCT p.slug, p.name, (SELECT m.src FROM ecom.product_images m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) image,
+       EXISTS (SELECT 1 FROM ecom.reviews r WHERE r.order_id = o.id AND r.product_slug = p.slug) done, o.customer ->> 'firstName' first_name, o.customer ->> 'lastName' last_name
+     FROM ecom.orders o JOIN ecom.order_lines l ON l.order_id = o.id JOIN ecom.variants v ON v.store_id = l.store_id AND v.sku = l.sku JOIN ecom.products p ON p.id = v.product_id
+     WHERE o.store_id = $1 AND o.number = $2 AND o.status = 'completed'`, [storeId, number]);
 
 const dayStart = "($2::date)::timestamp AT TIME ZONE 'Africa/Douala'";
 const dayEnd = "($3::date)::timestamp AT TIME ZONE 'Africa/Douala'";
@@ -230,12 +244,32 @@ export async function campaignVisitors(storeId: string, c: { code: string; start
   return code ? { visitors: code, byCode: true } : { visitors: Number(r?.period ?? 0), byCode: false };
 }
 
-type PromoRow = { id: string; name: string; code: string | null; kind: Promo["kind"]; value: number; category: string; min_subtotal: number; starts_at: Date; ends_at: Date | null; max_uses: number | null; used: number; once_per_customer: boolean; active: boolean; banner: boolean; popup: boolean; title: string; message: string; given: number; sales: number };
+type PromoRow = { id: string; name: string; code: string | null; kind: Promo["kind"]; value: number; config: Promo["config"]; category: string; min_subtotal: number; starts_at: Date; ends_at: Date | null; max_uses: number | null; used: number; once_per_customer: boolean; active: boolean; banner: boolean; title: string; message: string; given: number; sales: number };
 /** Promotions avec leurs résultats, comptés sur les commandes réelles (annulées et archivées exclues). */
 export const getPromotions = cache(async (storeId: string): Promise<(Promo & { given: number; sales: number })[]> =>
   (await q<PromoRow>(`SELECT p.*, count(o.id)::int used, coalesce(sum(o.discount), 0)::int given, coalesce(sum(o.total), 0)::int sales
      FROM ecom.promotions p LEFT JOIN ecom.orders o ON o.promotion_id = p.id AND o.status <> 'cancelled' AND NOT o.archived
      WHERE p.store_id = $1 GROUP BY p.id ORDER BY p.created_at DESC`, [storeId])).map((r) => ({
-    id: r.id, name: r.name, code: r.code, kind: r.kind, value: r.value, category: r.category, minSubtotal: r.min_subtotal, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at?.toISOString() ?? null,
-    maxUses: r.max_uses, used: r.used, oncePerCustomer: r.once_per_customer, active: r.active, banner: r.banner, popup: r.popup, title: r.title, message: r.message, given: r.given, sales: r.sales,
+    id: r.id, name: r.name, code: r.code, kind: r.kind, value: r.value, config: r.config, category: r.category, minSubtotal: r.min_subtotal, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at?.toISOString() ?? null,
+    maxUses: r.max_uses, used: r.used, oncePerCustomer: r.once_per_customer, active: r.active, banner: r.banner, title: r.title, message: r.message, given: r.given, sales: r.sales,
   })));
+
+type PopupRow = { id: string; kind: Popup["kind"]; name: string; active: boolean; promotion_id: string | null; page: Popup["page"]; delay: number; title: string; message: string; image: string; button: string; href: string; ask: Popup["ask"]; ask_name: boolean };
+export const getPopups = cache(async (storeId: string): Promise<Popup[]> =>
+  (await q<PopupRow>("SELECT * FROM ecom.popups WHERE store_id = $1 ORDER BY created_at", [storeId]))
+    .map((r) => ({ id: r.id, kind: r.kind, name: r.name, active: r.active, promotionId: r.promotion_id, page: r.page, delay: r.delay, title: r.title, message: r.message, image: r.image, button: r.button, href: r.href, ask: r.ask, askName: r.ask_name })));
+
+/** Contacts laissés dans une fenêtre ou un formulaire d'inscription. */
+export const getSubscribers = cache((storeId: string) =>
+  q<{ id: string; name: string; phone: string | null; email: string | null; source: string; created_at: Date }>("SELECT id, name, phone, email, source, created_at FROM ecom.subscribers WHERE store_id = $1 AND unsubscribed_at IS NULL ORDER BY created_at DESC LIMIT 5000", [storeId]));
+
+/** Clients à prévenir du retour d'un article, avec l'article tel qu'il est aujourd'hui. */
+export const getStockAlerts = cache((storeId: string) =>
+  q<{ id: string; sku: string; phone: string; created_at: Date; contacted_at: Date | null; name: string; slug: string; title: string }>(
+    `SELECT a.id, a.sku, a.phone, a.created_at, a.contacted_at, p.name, p.slug, v.title FROM ecom.stock_alerts a
+     JOIN ecom.variants v ON v.store_id = a.store_id AND v.sku = a.sku JOIN ecom.products p ON p.id = v.product_id
+     WHERE a.store_id = $1 AND (a.contacted_at IS NULL OR a.contacted_at > now() - interval '30 days') ORDER BY a.created_at DESC LIMIT 500`, [storeId]));
+
+/** Traductions anglaises saisies par la boutique, rangées par texte français. */
+export const getTranslations = cache(async (storeId: string): Promise<Dict> =>
+  Object.fromEntries((await q<{ fr: string; en: string }>("SELECT fr, en FROM ecom.translations WHERE store_id = $1", [storeId])).map((r) => [r.fr, r.en])));

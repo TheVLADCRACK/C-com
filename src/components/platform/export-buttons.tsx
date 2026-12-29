@@ -20,4 +20,4 @@ export function ExportButtons({ store, title, file, rows, total }: { store: stri
 }
 
 /** Export Excel d'un tableau déjà affiché. */
-export const CsvButton = ({ file, rows }: { file: string; rows: (string | number)[][] }) => <button type="button" className="nx-btn" onClick={() => save(toCsv(rows), "text/csv;charset=utf-8", `${file}.csv`)}><Icon name="download" size={16} /> Exporter</button>;
+export const CsvButton = ({ file, rows, label = "Exporter" }: { file: string; rows: (string | number)[][]; label?: string }) => <button type="button" className="nx-btn" onClick={() => save(toCsv(rows), "text/csv;charset=utf-8", `${file}.csv`)}><Icon name="download" size={16} /> {label}</button>;

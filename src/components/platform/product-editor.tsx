@@ -14,7 +14,7 @@ type Img = { src: string; srcSet: string; width: number; height: number; alt: st
 export type StockItem = { product: string; skus: string[]; left: number };
 
 /** Fiche produit de l'admin : infos, produit en stock lié, images (envoyées et ré-encodées côté serveur), variantes et prix, publication, référencement. */
-export function ProductEditor({ storeSlug, base, product, categories, stockItems }: { storeSlug: string; base: string; product: Product | null; categories: Category[]; stockItems: StockItem[] }) {
+export function ProductEditor({ storeSlug, base, product, categories, stockItems, others }: { storeSlug: string; base: string; product: Product | null; categories: Category[]; stockItems: StockItem[]; others: { slug: string; name: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -25,6 +25,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
   const leaves = categories.filter((c) => c.parentPath || !categories.some((x) => x.parentPath === c.path));
   const [cat, setCat] = useState(product?.categoryPath ?? leaves[0]?.path ?? "");
   const [brand, setBrand] = useState(product?.brand ?? "");
+  const [companion, setCompanion] = useState(product?.companion ?? "");
   const [seoTitle, setSeoTitle] = useState(product?.seoTitle ?? "");
   const [seoDesc, setSeoDesc] = useState(product?.seoDescription ?? "");
   const [vars, setVars] = useState<V[]>(() => {
@@ -55,7 +56,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
     const r = await saveProduct(storeSlug, product?.slug ?? "nouveau", {
       name: name.trim(), slug: slug || slugify(name), short: short.trim(), status, categoryPath: cat, brand: brand.trim(), seoTitle: seoTitle.trim() || name.trim().slice(0, 70), seoDescription: seoDesc.trim(),
       variants: vars.map((v) => ({ id: v.id, title: v.title.trim(), sku: v.sku.trim().toUpperCase(), price: Number(v.price.replace(/\s/g, "")) || 0, compareAt: v.compareAt ? Number(v.compareAt.replace(/\s/g, "")) : null })),
-      soldOutWhenEmpty: soldOut, stockProduct: stockRef, images: product ? [] : draftImgs,
+      soldOutWhenEmpty: soldOut, companion, stockProduct: stockRef, images: product ? [] : draftImgs,
     });
     setMsg(r.ok ? { ok: true, text: r.message ?? "Enregistré." } : { ok: false, text: r.error });
     if (r.ok) router.refresh();
@@ -166,6 +167,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
                 <select className="nx-select" value={cat} onChange={(e) => setCat(e.target.value)}>{leaves.map((c) => <option key={c.path} value={c.path}>{c.parentPath ? `${categories.find((x) => x.path === c.parentPath)?.name} › ` : ""}{c.name}</option>)}</select>
               </label>
               <label className="nx-field"><span>Marque</span><input className="nx-input" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Facultatif" /></label>
+              <label className="nx-field"><span>Produit complémentaire</span><select className="nx-select" value={companion} onChange={(e) => setCompanion(e.target.value)}><option value="">Aucun</option>{others.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}</select><small>Proposé une fois dans le panier, quand cet article y est.</small></label>
             </div>
           </section>
           <section className="nx-panel">

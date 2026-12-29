@@ -15,7 +15,7 @@ export default async function NewOrder({ params }: StoreParams) {
         <div><h1>Saisir une commande</h1><p>Pour une commande reçue hors du site : WhatsApp, appel, réseaux sociaux ou en boutique.</p></div>
       </div>
       <OrderEditor storeSlug={store.slug} base={base} cities={cities.filter((c) => c.active)}
-        variants={products.filter((p) => p.status === "active").flatMap((p) => p.variants.map((v) => ({ sku: v.sku, category: p.categoryPath, label: p.variants.length > 1 ? `${p.name} · ${v.title}` : p.name, price: v.price, available: v.available })))} />
+        variants={products.filter((p) => p.status === "active").flatMap((p) => p.variants.map((v) => ({ sku: v.sku, productSlug: p.slug, category: p.categoryPath, label: p.variants.length > 1 ? `${p.name} · ${v.title}` : p.name, price: v.price, available: v.available })))} />
     </>
   );
 }

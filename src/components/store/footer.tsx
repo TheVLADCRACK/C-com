@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/icons";
+import type { T } from "@/lib/i18n";
 import type { Store } from "@/lib/types";
 
 const LEGAL = ["cgv", "confidentialite", "mentions-legales"], ABOUT = ["a-propos"];
 
 /** Pied de page du modèle Shop + couche de confiance (moyens de paiement, liens de politique). */
-export function StoreFooter({ store, base, pages, online }: { store: Store; base: string; pages: { slug: string; title: string }[]; online: boolean }) {
+export function StoreFooter({ store, base, pages, online, t }: { t: T; store: Store; base: string; pages: { slug: string; title: string }[]; online: boolean }) {
   const col = (title: string, items: [string, string][]) => (
     <div>
       <h2>{title}</h2>
@@ -19,23 +20,23 @@ export function StoreFooter({ store, base, pages, online }: { store: Store; base
     <footer className="sf-footer">
       <div className="sf-wrap">
         <div className="cols">
-          {col("À propos", [...about.map(link), ["Blog", "/blog"], ["Contact", "/contact"]])}
-          {help.length > 0 && col("Aide", help.map(link))}
-          {col("Commande", [["Suivre ma commande", "/suivi-commande"], ["Shop", "/shop"], ["Panier", "/panier"]])}
+          {col(t("À propos"), [...about.map(link), ["Blog", "/blog"], ["Contact", "/contact"]])}
+          {help.length > 0 && col(t("Aide"), help.map(link))}
+          {col(t("Commande"), [[t("Suivre ma commande"), "/suivi-commande"], ["Shop", "/shop"], [t("Panier"), "/panier"]])}
           <div className="sf-social">
             {social.length > 0 && (
               <>
-                <small>Réseaux sociaux</small>
+                <small>{t("Réseaux sociaux")}</small>
                 <div>{social.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={name}><Icon name={name} size={16} /></a>)}</div>
               </>
             )}
-            <small style={{ marginTop: social.length ? 16 : 0 }}>Paiements acceptés</small>
-            <div className="sf-paylogos"><span>Espèces à la livraison</span>{online && <><span>Mobile Money</span><span>Carte</span></>}</div>
+            <small style={{ marginTop: social.length ? 16 : 0 }}>{t("Paiements acceptés")}</small>
+            <div className="sf-paylogos"><span>{t("Espèces à la livraison")}</span>{online && <><span>Mobile Money</span><span>{t("Carte")}</span></>}</div>
           </div>
         </div>
         <div className="bottom">
-          <span>© {new Date().getFullYear()} {store.name}. Tous droits réservés.</span>
-          <nav aria-label="Informations légales">
+          <span>© {new Date().getFullYear()} {store.name}. {t("Tous droits réservés.")}</span>
+          <nav aria-label={t("Informations légales")}>
             {legal.map((p) => <Link key={p.slug} href={`${base}/${p.slug}`}>{p.title}</Link>)}
           </nav>
         </div>

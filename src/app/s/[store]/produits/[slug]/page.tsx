@@ -8,7 +8,8 @@ import { frontPage, frontReviews } from "@/server/front";
 import { ProductCard } from "@/components/store/product-card";
 import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { etaText, xaf } from "@/lib/format";
+import { etaText } from "@/lib/format";
+import type { T } from "@/lib/i18n";
 import { defaultSections } from "@/lib/templates";
 import type { City, ProductPageKey } from "@/lib/types";
 
@@ -30,26 +31,26 @@ export async function generateMetadata({ params }: Pick<P, "params">): Promise<M
 const WHY_ICONS: IconName[] = ["zap", "check", "sparkle", "shield", "star", "gift"];
 
 /** Frais et délais réels des villes desservies : « Livraison offerte · 30 min à 1 h 30 à Douala, 24 h ailleurs ». */
-function shipNote(cities: City[]): string {
+function shipNote(cities: City[], t: T, money: (n: number) => string): string {
   if (!cities.length) return "";
   const minFee = Math.min(...cities.map((c) => c.fee));
-  const fees = cities.every((c) => c.fee === 0) ? "Livraison offerte" : `Livraison dès ${xaf(minFee)}`;
+  const fees = cities.every((c) => c.fee === 0) ? t("Livraison offerte") : t("Livraison dès {0}", money(minFee));
   const fast = [...cities].sort((a, b) => a.etaMax - b.etaMax);
   const best = fast.filter((c) => c.etaMax === fast[0]!.etaMax && c.etaMin === fast[0]!.etaMin);
   const slow = fast[fast.length - 1]!;
-  const rest = best.length < cities.length ? `, ${etaText(slow.etaMin, slow.etaMax)} ailleurs` : "";
-  return `${fees} · ${etaText(best[0]!.etaMin, best[0]!.etaMax)}${best.length < cities.length ? ` à ${best.map((c) => c.name).join(", ")}` : ""}${rest}`;
+  const rest = best.length < cities.length ? t(", {0} ailleurs", etaText(slow.etaMin, slow.etaMax, t)) : "";
+  return `${fees} · ${etaText(best[0]!.etaMin, best[0]!.etaMax, t)}${best.length < cities.length ? t(" à {0}", best.map((c) => c.name).join(", ")) : ""}${rest}`;
 }
 
 export default async function ProductPage({ params, searchParams }: P) {
-  const { p, ...ctx } = await load(params), { store, base, data, cities } = ctx;
+  const { p, ...ctx } = await load(params), { store, base, data, cities, t, money } = ctx;
   const tpl = store.settings.productPage;
   const cat = data.categories.find((c) => c.path === p.categoryPath);
   const shown = p.body.filter((b) => !b.hidden);
   const benefits = shown.find((b) => b.type === "benefits");
   const faq = shown.find((b) => b.type === "faq");
   const fastest = [...cities].sort((a, b) => a.etaMax - b.etaMax)[0];
-  const delai = fastest ? etaText(fastest.etaMin, fastest.etaMax) : "";
+  const delai = fastest ? etaText(fastest.etaMin, fastest.etaMax, t) : "";
   const others = data.products.filter((x) => x.slug !== p.slug);
   const layout = (await frontPage(store.id, "_produit"))?.sections ?? defaultSections("_produit", tpl);
   const jsonLd = [
@@ -81,7 +82,7 @@ export default async function ProductPage({ params, searchParams }: P) {
       case "benefits":
         return benefits?.type === "benefits" ? (
           <section className="sf-why">
-            <h2>Pourquoi {title} ?</h2>
+            <h2>{t("Pourquoi {0} ?", title!)}</h2>
             <div className="items">{benefits.items.slice(0, 6).map((b, i) => <div className="item" key={b}><i><Icon name={WHY_ICONS[i % WHY_ICONS.length]!} size={20} /></i><span>{b}</span></div>)}</div>
           </section>
         ) : null;
@@ -96,26 +97,26 @@ export default async function ProductPage({ params, searchParams }: P) {
             </div>
           </section>
         ) : b.type === "safety" ? (
-          <section className="sf-block" key={i}><h2>Précautions</h2><ul className="sf-muted" style={{ paddingLeft: 18, display: "grid", gap: 6, maxWidth: "70ch" }}>{b.items.map((x) => <li key={x}>{x}</li>)}</ul></section>
+          <section className="sf-block" key={i}><h2>{t("Précautions")}</h2><ul className="sf-muted" style={{ paddingLeft: 18, display: "grid", gap: 6, maxWidth: "70ch" }}>{b.items.map((x) => <li key={x}>{x}</li>)}</ul></section>
         ) : null)}</> : null;
       case "howto":
         return creatives.length > 0 ? (
           <section className="sf-block">
-            <h2>Comment ça marche</h2>
+            <h2>{t("Comment ça marche")}</h2>
             <div className="sf-creatives">{creatives.map((c) => <img key={c.src} src={c.src} srcSet={c.srcSet} sizes="(max-width: 760px) 92vw, 33vw" alt={c.alt} width={c.width} height={c.height} loading="lazy" />)}</div>
           </section>
         ) : null;
       case "reviews":
         return reviews.length > 0 ? (
           <section className="sf-block">
-            <h2>Avis clients</h2>
+            <h2>{t("Avis clients")}</h2>
             <div className="sf-reviews">
               {reviews.slice(0, 6).map((r) => (
                 <article key={r.id} className="sf-review sf-glass">
-                  {r.photo && <img src={r.photo} alt={`Photo envoyée par ${r.name}`} loading="lazy" />}
-                  <div className="stars" aria-label={`${r.rating} sur 5`}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
+                  {r.photo && <img src={r.photo} alt={t("Photo envoyée par {0}", r.name)} loading="lazy" />}
+                  <div className="stars" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
                   <p>{r.text}</p>
-                  <footer>{r.name}{r.city ? ` · ${r.city}` : ""}</footer>
+                  <footer>{r.avatar && <img src={r.avatar} alt="" width={36} height={36} loading="lazy" />}<span>{r.name}{r.city ? ` · ${r.city}` : ""}{r.source === "Achat vérifié" && <em><Icon name="check" size={12} /> {t("Achat vérifié")}</em>}</span></footer>
                 </article>
               ))}
             </div>
@@ -124,12 +125,12 @@ export default async function ProductPage({ params, searchParams }: P) {
       case "faq":
         return faq?.type === "faq" ? (
           <section className="sf-block">
-            <h2>Questions fréquentes</h2>
+            <h2>{t("Questions fréquentes")}</h2>
             <div className="sf-faq">{faq.items.map((f) => <details key={f.q}><summary>{f.q}<Icon name="down" size={16} /></summary><p>{f.a}</p></details>)}</div>
           </section>
         ) : null;
       case "related":
-        return others.length > 0 ? <Carousel title="Produits similaires">{others.map((x) => <ProductCard key={x.slug} p={x} />)}</Carousel> : null;
+        return others.length > 0 ? <Carousel title={t("Produits similaires")}>{others.map((x) => <ProductCard key={x.slug} p={x} />)}</Carousel> : null;
     }
   };
 
@@ -141,7 +142,7 @@ export default async function ProductPage({ params, searchParams }: P) {
           <h1>{title}</h1>
           {subtitle && <p className="sub">{subtitle}</p>}
           {p.short && <p className="sf-muted">{p.short}</p>}
-          <BuyBox p={p} cart={tpl.addToCart} direct={tpl.buyNow} shipNote={shipNote(cities)} />
+          <BuyBox p={p} cart={tpl.addToCart} direct={tpl.buyNow} whatsapp={tpl.whatsapp ? store.contact.whatsapp : ""} shipNote={shipNote(cities, t, money)} />
           {tpl.sections.some((x) => x.key === "assure" && x.enabled) && tpl.assure.length > 0 && (
             <div className="sf-assure sf-glass">
               {tpl.assure.map((a) => <div key={a.text}><Icon name={a.icon} size={18} /> {a.text.replace("{delai}", delai)}</div>)}
@@ -152,7 +153,7 @@ export default async function ProductPage({ params, searchParams }: P) {
     </div>
   );
   const parts = Object.fromEntries((["benefits", "blocks", "howto", "reviews", "faq", "related"] as const).map((k) => { const x = section(k); return [k, x && <div className="sf-wrap">{x}</div>]; }));
-  const tokens = { titre: title!, categorie: cat?.name ?? "", prix: xaf(Math.min(...p.variants.map((v) => v.price))), chemin: cat?.path ?? "" };
+  const tokens = { titre: title!, categorie: cat?.name ?? "", prix: money(Math.min(...p.variants.map((v) => v.price))), chemin: cat?.path ?? "" };
   return (
     <div className="sf-pdp-pad">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />

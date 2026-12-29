@@ -1,5 +1,7 @@
 // Moyens de paiement. Le client paie le total affiché ; la commission du prestataire est retenue sur le montant reçu.
 
+import { COUNTRY } from "./countries";
+
 export type PayMethod = "cod" | "mobile_money" | "card";
 
 export const PAY_METHODS: { key: PayMethod; label: string; detail: string }[] = [
@@ -9,10 +11,7 @@ export const PAY_METHODS: { key: PayMethod; label: string; detail: string }[] = 
 ];
 export const PAY_LABEL: Record<PayMethod, string> = { cod: "Paiement à la livraison", mobile_money: "Mobile Money", card: "Carte bancaire" };
 
-export const COUNTRIES: Record<string, string> = {
-  CM: "Cameroun", BF: "Burkina Faso", BJ: "Bénin", CD: "RD Congo", CG: "Congo", CI: "Côte d'Ivoire", GA: "Gabon", GH: "Ghana", GN: "Guinée", GW: "Guinée-Bissau",
-  KE: "Kenya", ML: "Mali", MW: "Malawi", NE: "Niger", NG: "Nigeria", RW: "Rwanda", SL: "Sierra Leone", SN: "Sénégal", TD: "Tchad", TG: "Togo", TZ: "Tanzanie", UG: "Ouganda", ZM: "Zambie",
-};
+export const COUNTRIES: Record<string, string> = Object.fromEntries(Object.entries(COUNTRY).map(([k, c]) => [k, c.name]));
 
 export type ProviderId = "sebpay" | "saspay" | "geniuspay";
 export type ProviderState = { id: ProviderId; position: number; enabled: boolean; configured: boolean; countries: string[]; methods: PayMethod[]; downUntil: number };

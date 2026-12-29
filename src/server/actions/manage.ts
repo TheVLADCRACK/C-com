@@ -4,7 +4,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { one, q, tx } from "@/lib/db";
-import { isCmMobile, normalizeCmPhone, slugify, todayDouala } from "@/lib/format";
+import { COUNTRY, mobileOf } from "@/lib/countries";
+import { slugify, todayDouala } from "@/lib/format";
+import { MAX_QTY, PROMO_KINDS } from "@/lib/promo";
+import { refreshStore } from "@/server/guard";
+import { currencyOf } from "@/server/lang";
+import { getRates } from "@/server/rates";
 import type { Permission } from "@/lib/access";
 import { audit, requirePermission, type Staff } from "@/server/auth";
 import { getStore, type StoreFull } from "@/server/repo";
@@ -113,24 +118,25 @@ export async function saveOrder(storeSlug: string, number: string, input: OrderI
   if (!d) return fail("Vérifiez le client, la ville et les articles.");
   const placedOn = d.placedOn && d.placedOn !== todayDouala() ? d.placedOn : null;
   if (placedOn && placedOn > todayDouala()) return fail("La date de la commande ne peut pas être dans le futur.");
-  const phone = normalizeCmPhone(d.phone);
-  if (!isCmMobile(phone)) return fail("Numéro de mobile camerounais attendu (6 XX XX XX XX).");
-  const qty = new Map<string, number>();
+    const qty = new Map<string, number>();
   for (const l of d.lines) qty.set(l.sku, (qty.get(l.sku) ?? 0) + l.qty);
+  const rates = await getRates();
   const res = await tx<ActionResult & { number?: string; lines?: { sku: string; name: string }[] }>(async (t) => {
     await t.q("SELECT pg_advisory_xact_lock(hashtext($1))", [store.id]); // même verrou que les commandes de la boutique : le stock lu reste juste
-    const city = await t.one<{ name: string; fee: number }>("SELECT name, fee FROM ecom.cities WHERE store_id = $1 AND id = $2", [store.id, d.cityId]);
+    const city = await t.one<{ name: string; fee: number; country: string }>("SELECT name, fee, country FROM ecom.cities WHERE store_id = $1 AND id = $2", [store.id, d.cityId]);
     if (!city) return fail("Ville inconnue.");
-    const o = number ? await t.one<{ id: string; status: string; archived: boolean; payment_status: string; discount: number; payment_fee: number; promotion_id: string | null }>(
-      "SELECT id, status, archived, payment_status, discount, payment_fee, promotion_id FROM ecom.orders WHERE store_id = $1 AND number = $2 FOR UPDATE", [store.id, number]) : undefined;
+    const phone = mobileOf(d.phone, city.country);
+    if (!phone) return fail(`Numéro de mobile invalide pour ce pays, par exemple ${COUNTRY[city.country]!.sample}.`);
+    const o = number ? await t.one<{ id: string; status: string; archived: boolean; payment_status: string; discount: number; payment_fee: number; promotion_id: string | null; country: string; currency: string; rate: string }>(
+      "SELECT id, status, archived, payment_status, discount, payment_fee, promotion_id, country, currency, rate FROM ecom.orders WHERE store_id = $1 AND number = $2 FOR UPDATE", [store.id, number]) : undefined;
     if (number && !o) return fail("Commande introuvable.");
     if (o && (o.archived || !["pending", "confirmed", "processing", "packed"].includes(o.status))) return fail("Une commande livrée, annulée ou archivée ne se modifie plus.");
     const old = o ? await t.q<{ sku: string; unit_price: number; quantity: number }>("SELECT sku, unit_price, quantity FROM ecom.order_lines WHERE order_id = $1", [o.id]) : [];
     const oldQty = (sku: string) => old.filter((l) => l.sku === sku).reduce((n, l) => n + l.quantity, 0);
     const linesChanged = old.length !== qty.size || [...qty].some(([sku, n]) => oldQty(sku) !== n);
     if (o?.payment_status === "paid" && linesChanged) return fail("Commande déjà payée en ligne : les articles ne peuvent plus changer.");
-    const rows = await t.q<{ sku: string; title: string; price: number; name: string; category: string }>(
-      `SELECT v.sku, v.title, v.price, p.name, p.category_path category FROM ecom.variants v JOIN ecom.products p ON p.id = v.product_id WHERE v.store_id = $1 AND v.sku = ANY($2::text[])`, [store.id, [...qty.keys()]]);
+    const rows = await t.q<{ sku: string; title: string; price: number; name: string; category: string; productSlug: string }>(
+      `SELECT v.sku, v.title, v.price, p.name, p.category_path category, p.slug "productSlug" FROM ecom.variants v JOIN ecom.products p ON p.id = v.product_id WHERE v.store_id = $1 AND v.sku = ANY($2::text[])`, [store.id, [...qty.keys()]]);
     if (rows.length !== qty.size) return fail("Un article n'existe plus dans le catalogue.");
     const stock = await availability(t.q as never, store.id);
     const short = rows.find((r) => (stock.get(r.sku) ?? 0) + oldQty(r.sku) < qty.get(r.sku)!);
@@ -139,19 +145,21 @@ export async function saveOrder(storeSlug: string, number: string, input: OrderI
     const subtotal = lines.reduce((n, l) => n + l.price * l.qty, 0);
     const discount = o ? await keepPromo(t, store.id, o.promotion_id, o.discount, lines, subtotal, city.fee) : 0;
     const total = subtotal + city.fee - discount + (o?.payment_fee ?? 0);
+    // Le cours reste celui du jour de la commande, sauf si elle change de pays.
+    const cur = o && o.country === city.country ? { code: o.currency, rate: Number(o.rate) } : currencyOf(city.country, rates);
     const customer = { firstName: d.firstName, lastName: d.lastName, phone, whatsapp: phone, email: "" };
     let id = o?.id;
     let num = number;
     if (o) {
-      await t.q(`UPDATE ecom.orders SET customer = customer || $2::jsonb, city = $3, neighborhood = $4, landmark = $5, note = $6, subtotal = $7, shipping = $8, discount = $9, total = $10 WHERE id = $1`,
-        [o.id, JSON.stringify({ firstName: d.firstName, lastName: d.lastName, phone }), city.name, d.neighborhood, d.landmark, d.note, subtotal, city.fee, discount, total]);
+      await t.q(`UPDATE ecom.orders SET customer = customer || $2::jsonb, city = $3, neighborhood = $4, landmark = $5, note = $6, subtotal = $7, shipping = $8, discount = $9, total = $10, country = $11, currency = $12, rate = $13 WHERE id = $1`,
+        [o.id, JSON.stringify({ firstName: d.firstName, lastName: d.lastName, phone }), city.name, d.neighborhood, d.landmark, d.note, subtotal, city.fee, discount, total, city.country, cur.code, cur.rate]);
       await t.q("DELETE FROM ecom.order_lines WHERE order_id = $1", [o.id]);
     } else {
       num = await nextOrderNumber(t, store);
       id = (await t.one<{ id: string }>(
-        `INSERT INTO ecom.orders (store_id, number, status, payment_status, fulfillment_status, payment_method, customer, city, neighborhood, landmark, note, subtotal, shipping, total, source, placed_at)
-         VALUES ($1,$2,'confirmed','unpaid','unfulfilled','cod',$3,$4,$5,$6,$7,$8,$9,$10,$11, coalesce(($12::date + time '12:00') AT TIME ZONE 'Africa/Douala', now())) RETURNING id`,
-        [store.id, num, customer, city.name, d.neighborhood, d.landmark, d.note, subtotal, city.fee, total, { channel: d.channel, campaign: "" }, placedOn]))!.id;
+        `INSERT INTO ecom.orders (store_id, number, status, payment_status, fulfillment_status, payment_method, customer, city, neighborhood, landmark, note, subtotal, shipping, total, source, country, currency, rate, placed_at)
+         VALUES ($1,$2,'confirmed','unpaid','unfulfilled','cod',$3,$4,$5,$6,$7,$8,$9,$10,$11,$13,$14,$15, coalesce(($12::date + time '12:00') AT TIME ZONE 'Africa/Douala', now())) RETURNING id`,
+        [store.id, num, customer, city.name, d.neighborhood, d.landmark, d.note, subtotal, city.fee, total, { channel: d.channel, campaign: "" }, placedOn, city.country, cur.code, cur.rate]))!.id;
     }
     await insertLines(t, store.id, id!, lines);
     await t.q("INSERT INTO ecom.order_events (store_id, order_id, label, actor) VALUES ($1,$2,$3,$4)", [store.id, id!,
@@ -355,7 +363,7 @@ export async function convertCart(storeSlug: string, id: string): Promise<Action
     "SELECT customer, city, lines, status FROM ecom.carts WHERE store_id = $1 AND id = $2", [store.id, id]);
   if (!c) return fail("Panier introuvable.");
   if (c.status === "ordered") return fail("Ce panier est déjà devenu une commande.");
-  const city = await one<{ id: string }>("SELECT id FROM ecom.cities WHERE store_id = $1 AND name = $2", [store.id, c.city]);
+  const city = await one<{ id: string }>("SELECT id FROM ecom.cities WHERE store_id = $1 AND name = $2 ORDER BY country = $3 DESC, country LIMIT 1", [store.id, c.city, store.settings.countries[0]!]);
   if (!city) return fail("Ville non choisie par le client : saisissez la commande depuis « Nouvelle commande ».");
   const res = await saveOrder(storeSlug, "", {
     firstName: c.customer.firstName?.trim() || "Client", lastName: c.customer.lastName ?? "", phone: c.customer.phone ?? "", cityId: city.id,
@@ -379,19 +387,18 @@ export async function addReview(storeSlug: string, input: z.input<typeof ReviewI
   await q("INSERT INTO ecom.reviews (store_id, product_slug, name, city, rating, text, photo, source, consent) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true)",
     [store.id, d.productSlug, d.name, d.city, d.rating, d.text, d.photo, d.source]);
   await audit(staff, store.id, "Avis publié", d.productSlug, { name: d.name, rating: d.rating });
-  revalidatePath(`/b/${store.slug}`, "layout");
-  revalidatePath(`/s/${store.slug}`, "layout");
+  refreshStore(store.slug);
   return { ok: true, message: "Avis publié sur la fiche produit." };
 }
 
-/** Publier ou masquer un avis (ceux laissés par les clients attendent une relecture). */
+/** Publier ou masquer un avis. */
 export async function publishReview(storeSlug: string, id: string, published: boolean): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "reviews.write");
   if (!z.uuid().safeParse(id).success || typeof published !== "boolean") return fail("Avis introuvable.");
   const r = await one("UPDATE ecom.reviews SET published = $3 WHERE store_id = $1 AND id = $2 RETURNING id", [store.id, id, published]);
   if (!r) return fail("Avis introuvable.");
   await audit(staff, store.id, published ? "Avis publié" : "Avis masqué", id);
-  revalidatePath(`/b/${store.slug}`, "layout");
+  refreshStore(store.slug);
   return { ok: true };
 }
 
@@ -400,8 +407,7 @@ export async function deleteReview(storeSlug: string, id: string): Promise<Actio
   if (!parse(z.uuid(), id)) return fail("Avis invalide.");
   await q("DELETE FROM ecom.reviews WHERE store_id = $1 AND id = $2", [store.id, id]);
   await audit(staff, store.id, "Avis retiré", id);
-  revalidatePath(`/b/${store.slug}`, "layout");
-  revalidatePath(`/s/${store.slug}`, "layout");
+  refreshStore(store.slug);
   return { ok: true };
 }
 
@@ -427,31 +433,46 @@ export async function uploadImage(storeSlug: string, folder: "products" | "revie
 /* ───────────── Promotions ───────────── */
 
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).refine((s) => !Number.isNaN(Date.parse(`${s}:00+01:00`)));
+const offerSlug = z.string().regex(/^[a-z0-9-]{1,80}$/);
 const PromotionIn = z.object({
-  name: text(60).min(2), code: z.string().regex(/^([A-Z0-9-]{3,30})?$/), kind: z.enum(["percent", "amount", "shipping"]), value: z.number().int().min(0).max(10_000_000),
+  name: text(60).min(2), code: z.string().regex(/^([A-Z0-9-]{3,30})?$/), kind: z.enum(PROMO_KINDS), value: z.number().int().min(0).max(10_000_000),
+  config: z.object({
+    slugs: z.array(offerSlug).max(50).optional(), items: z.array(z.object({ slug: offerSlug, qty: z.number().int().min(1).max(10) }).strict()).max(8).optional(), qty: z.number().int().min(2).max(20).optional(),
+    tiers: z.array(z.object({ qty: z.number().int().min(2).max(MAX_QTY), percent: z.number().int().min(1).max(90) }).strict()).max(5).optional(), buy: z.number().int().min(1).max(10).optional(), free: z.number().int().min(1).max(5).optional(),
+    gift: z.string().regex(/^[A-Za-z0-9-]{1,40}$/).optional(),
+  }).strict(),
   category: text(120), minSubtotal: z.number().int().min(0).max(100_000_000), from: localTime, to: z.union([z.literal(""), localTime]), maxUses: z.number().int().min(1).max(1_000_000).nullable(),
-  oncePerCustomer: z.boolean(), banner: z.boolean(), popup: z.boolean(), title: text(80), message: text(200),
+  oncePerCustomer: z.boolean(), banner: z.boolean(), title: text(80), message: text(200),
 }).strict();
 
 /** Créer ou modifier une promotion. Dates saisies à l'heure de Douala. */
 export async function savePromotion(storeSlug: string, input: z.input<typeof PromotionIn>, id?: string): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "promotions.write");
   const r = PromotionIn.safeParse(input);
-  if (!r.success) return fail({ name: "Donnez un nom à la promotion.", code: "Code : 3 à 30 lettres, chiffres ou tirets, sans espace ni accent.", from: "Indiquez la date de début.", to: "Date de fin invalide." }[String(r.error.issues[0]?.path[0])] ?? "Vérifiez les champs.");
+  if (!r.success) return fail({ name: "Donnez un nom à la promotion.", code: "Code : 3 à 30 lettres, chiffres ou tirets, sans espace ni accent.", from: "Indiquez la date de début.", to: "Date de fin invalide.", config: "Vérifiez les quantités et les remises de cette offre.", value: "Montant invalide." }[String(r.error.issues[0]?.path[0])] ?? "Vérifiez les champs.");
   const d = r.data;
   if (id !== undefined && !z.uuid().safeParse(id).success) return fail("Promotion introuvable.");
   if (d.kind === "percent" && (d.value < 1 || d.value > 100)) return fail("La remise doit être comprise entre 1 et 100 %.");
   if (d.kind === "amount" && d.value < 1) return fail("Indiquez le montant de la remise.");
+  const c = d.config, slugs = [...new Set([...(c.slugs ?? []), ...(c.items ?? []).map((i) => i.slug)])];
+  if (d.kind === "pack" && ((c.items?.length ?? 0) < 1 || c.items!.reduce((n, i) => n + i.qty, 0) < 2 || new Set(c.items!.map((i) => i.slug)).size !== c.items!.length)) return fail("Un pack réunit au moins deux articles, chacun ajouté une seule fois.");
+  if (d.kind === "lot" && !c.qty) return fail("Indiquez le nombre d'articles.");
+  if ((d.kind === "pack" || d.kind === "lot") && d.value < 1) return fail("Indiquez le prix de l'offre.");
+  if (d.kind === "tiers" && (!c.tiers?.length || new Set(c.tiers.map((x) => x.qty)).size !== c.tiers.length)) return fail("Ajoutez au moins un palier, avec des quantités différentes.");
+  if (d.kind === "bogo" && (!c.buy || !c.free)) return fail("Indiquez combien d'articles sont achetés et offerts.");
+  if (d.kind === "gift" && (!c.gift || d.minSubtotal < 1)) return fail("Choisissez le cadeau et le montant à atteindre.");
+  if (slugs.length && (await q("SELECT slug FROM ecom.products WHERE store_id = $1 AND slug = ANY($2::text[])", [store.id, slugs])).length !== slugs.length) return fail("Un produit de l'offre n'existe plus.");
+  if (c.gift && !(await one("SELECT 1 FROM ecom.variants WHERE store_id = $1 AND sku = $2", [store.id, c.gift]))) return fail("Le cadeau n'existe plus.");
   if (d.to && d.to <= d.from) return fail("La fin doit être après le début.");
   if (d.category && !(await one("SELECT 1 FROM ecom.categories WHERE store_id = $1 AND path = $2", [store.id, d.category]))) return fail("Catégorie introuvable.");
   if (d.code && (await one("SELECT 1 FROM ecom.promotions WHERE store_id = $1 AND code = $2 AND id IS DISTINCT FROM $3::uuid", [store.id, d.code, id ?? null]))) return fail("Ce code existe déjà.");
-  const v = [store.id, d.name, d.code || null, d.kind, d.kind === "shipping" ? 0 : d.value, d.category, d.minSubtotal, `${d.from}:00+01:00`, d.to ? `${d.to}:00+01:00` : null, d.maxUses, d.oncePerCustomer, d.banner, d.popup, d.title, d.message];
+  const v = [store.id, d.name, d.code || null, d.kind, d.kind === "shipping" ? 0 : d.value, d.category, d.minSubtotal, `${d.from}:00+01:00`, d.to ? `${d.to}:00+01:00` : null, d.maxUses, d.oncePerCustomer, d.banner, d.title, d.message, c];
   const row = id
-    ? await one("UPDATE ecom.promotions SET name=$2, code=$3, kind=$4, value=$5, category=$6, min_subtotal=$7, starts_at=$8, ends_at=$9, max_uses=$10, once_per_customer=$11, banner=$12, popup=$13, title=$14, message=$15 WHERE store_id = $1 AND id = $16 RETURNING id", [...v, id])
-    : await one("INSERT INTO ecom.promotions (store_id, name, code, kind, value, category, min_subtotal, starts_at, ends_at, max_uses, once_per_customer, banner, popup, title, message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id", v);
+    ? await one("UPDATE ecom.promotions SET name=$2, code=$3, kind=$4, value=$5, category=$6, min_subtotal=$7, starts_at=$8, ends_at=$9, max_uses=$10, once_per_customer=$11, banner=$12, title=$13, message=$14, config=$15 WHERE store_id = $1 AND id = $16 RETURNING id", [...v, id])
+    : await one("INSERT INTO ecom.promotions (store_id, name, code, kind, value, category, min_subtotal, starts_at, ends_at, max_uses, once_per_customer, banner, title, message, config) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id", v);
   if (!row) return fail("Promotion introuvable.");
   await audit(staff, store.id, id ? "Promotion modifiée" : "Promotion créée", d.name, { code: d.code, kind: d.kind, value: d.value, from: d.from, to: d.to });
-  revalidatePath(`/b/${store.slug}`, "layout");
+  refreshStore(store.slug);
   return { ok: true, message: "Promotion enregistrée." };
 }
 
@@ -463,6 +484,6 @@ export async function setPromotion(storeSlug: string, id: string, action: "pause
     : await one<{ name: string }>("UPDATE ecom.promotions SET active = $3 WHERE store_id = $1 AND id = $2 RETURNING name", [store.id, id, action === "resume"]);
   if (!r) return fail("Promotion introuvable.");
   await audit(staff, store.id, { pause: "Promotion mise en pause", resume: "Promotion reprise", delete: "Promotion supprimée" }[action], r.name);
-  revalidatePath(`/b/${store.slug}`, "layout");
+  refreshStore(store.slug);
   return { ok: true };
 }

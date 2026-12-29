@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext } from "react";
 import { Icon } from "@/components/ui/icons";
-import { xaf } from "@/lib/format";
 import type { CardStyle, Product } from "@/lib/types";
 import { ShopStyleCtx, useStore } from "./cart";
 import { track } from "./tracking";
@@ -22,7 +21,7 @@ export function offer(p: Product) {
 
 /** Carte produit. Sans `look`, celle choisie pour toute la boutique ; par défaut, « complet » (deux boutons d'achat). */
 export function ProductCard({ p, priority = false, look, ratio }: { p: Product; priority?: boolean; look?: CardStyle; ratio?: string }) {
-  const { base } = useStore(), shop = useContext(ShopStyleCtx), router = useRouter();
+  const { base, t, money } = useStore(), shop = useContext(ShopStyleCtx), router = useRouter();
   const { first, soldOut, addIt } = useAdd(p), { min, compare, off } = offer(p);
   const style = look ?? shop.card ?? "complet", href = `${base}/produits/${p.slug}`, img = p.images[0], second = shop.hover ? p.images[1] : undefined;
   return (
@@ -31,21 +30,21 @@ export function ProductCard({ p, priority = false, look, ratio }: { p: Product; 
         <Link href={href} className="sf-tile" aria-label={p.name} style={ratio ? { aspectRatio: ratio } : undefined}>
           {img && <img src={img.src} srcSet={img.srcSet} sizes="(max-width: 520px) 46vw, (max-width: 960px) 46vw, 300px" alt={img.alt} width={img.width} height={img.height} loading={priority ? "eager" : "lazy"} />}
           {second && <img className="second" src={second.src} srcSet={second.srcSet} sizes="300px" alt="" loading="lazy" />}
-          {(soldOut || off > 0 || p.tag) && <span className={`sf-chip${soldOut ? " dark" : ""}`}>{soldOut ? "Épuisé" : off > 0 ? `−${off} %` : p.tag}</span>}
+          {(soldOut || off > 0 || p.tag) && <span className={`sf-chip${soldOut ? " dark" : ""}`}>{soldOut ? t("Épuisé") : off > 0 ? `−${off} %` : p.tag}</span>}
         </Link>
-        {style !== "complet" && !soldOut && <button type="button" className="quick" aria-label={`Ajouter ${p.name} au panier`} onClick={addIt}><Icon name="plus" size={18} /></button>}
+        {style !== "complet" && !soldOut && <button type="button" className="quick" aria-label={t("Ajouter {0} au panier", p.name)} onClick={addIt}><Icon name="plus" size={18} /></button>}
       </div>
       <div className="body">
         <h3><Link href={href}>{p.name}</Link></h3>
         <div className="meta">
-          {style === "complet" && <small>{soldOut ? "Bientôt de retour" : p.variants.length > 1 ? `${p.variants.length} versions · en stock` : "En stock"}</small>}
-          <span className="sf-price">{p.variants.length > 1 && <span style={{ fontWeight: 500, fontSize: 12, color: "var(--muted)" }}>dès </span>}{xaf(min)}{compare && <s>{xaf(compare)}</s>}</span>
+          {style === "complet" && <small>{soldOut ? t("Bientôt de retour") : p.variants.length > 1 ? t("{0} versions · en stock", p.variants.length) : t("En stock")}</small>}
+          <span className="sf-price">{p.variants.length > 1 && <span style={{ fontWeight: 500, fontSize: 12, color: "var(--muted)" }}>{t("dès")} </span>}{money(min)}{compare && <s>{money(compare)}</s>}</span>
         </div>
       </div>
       {style === "complet" && (
         <div className="buttons">
-          <button className="sf-btn light" disabled={soldOut} onClick={addIt}>Ajouter</button>
-          <button className="sf-btn primary" disabled={soldOut} onClick={() => { router.push(`${base}/commande?article=${encodeURIComponent(first.sku)}&qte=1`); }}>Acheter</button>
+          <button className="sf-btn light" disabled={soldOut} onClick={addIt}>{t("Ajouter")}</button>
+          <button className="sf-btn primary" disabled={soldOut} onClick={() => { router.push(`${base}/commande?article=${encodeURIComponent(first.sku)}&qte=1`); }}>{t("Acheter")}</button>
         </div>
       )}
     </article>

@@ -20,6 +20,6 @@ Boutiques › Nouvelle boutique : nom, adresse, style, modèle. La boutique naî
 - Les sections produits, catégories, articles, contact et inscription lisent les vraies données.
 - **Textes d'exemple** : Tabula contient des avis, des prix et des promesses inventés. Ils sont comptés en haut de l'éditeur et bloquent la mise en ligne tant qu'ils ne sont pas remplacés, confirmés ou masqués.
 
-Promotions, avis, bannières défilantes et pages Contact : [PROMOTIONS.md](PROMOTIONS.md). Ces sections prêtes sont dans `src/lib/ready.ts`.
+Promotions, fenêtres, avis, bannières défilantes, version anglaise et pages Contact : [PROMOTIONS.md](PROMOTIONS.md). Ces sections prêtes sont dans `src/lib/ready.ts`.
 
 La mise en ligne se fait dans Paramètres › Statut.

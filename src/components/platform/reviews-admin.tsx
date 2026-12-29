@@ -85,14 +85,14 @@ export function ReviewsAdmin({ storeSlug, initial, products }: { storeSlug: stri
         </form>
       </section>
       <section className="nx-panel">
-        <header><span className="nx-label">Avis</span>{list.some((r) => !r.published) && <span className="nx-pill wait">{list.filter((r) => !r.published).length} à relire</span>}<span className="nx-pill off">{list.length}</span></header>
+        <header><span className="nx-label">Avis</span>{list.some((r) => !r.published) && <span className="nx-pill wait">{list.filter((r) => !r.published).length} masqué{list.filter((r) => !r.published).length > 1 && "s"}</span>}<span className="nx-pill off">{list.length}</span></header>
         <div className="nx-card" style={{ display: "grid", gap: 10 }}>
           {list.length === 0 && <p className="nx-empty">Aucun avis pour le moment. La section Avis reste masquée sur les fiches produit tant qu'elle est vide.</p>}
           {[...list].sort((a, b) => Number(a.published) - Number(b.published)).map((r) => (
-            <div key={r.id} style={{ display: "flex", gap: 12, border: "1px solid var(--nx-line)", borderRadius: 10, padding: 12 }}>
+            <div key={r.id} style={{ display: "flex", alignItems: "flex-start", gap: 12, border: "1px solid var(--nx-line)", borderRadius: 10, padding: 12 }}>
               {r.photo && <img src={r.photo} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }} />}
               <div style={{ minWidth: 0, flex: 1 }}>
-                <strong>{r.name}</strong> {!r.published && <span className="nx-pill wait">Non publié</span>} <span style={{ color: "#d6ad45" }}>{"★".repeat(r.rating)}</span>
+                {r.avatar && <img src={r.avatar} alt="" style={{ display: "inline-block", width: 24, height: 24, objectFit: "cover", borderRadius: "50%", verticalAlign: "middle", marginRight: 6 }} />}<strong>{r.name}</strong> {!r.published && <span className="nx-pill wait">Masqué</span>} <span style={{ color: "#d6ad45" }}>{"★".repeat(r.rating)}</span>
                 <p style={{ margin: "4px 0" }}>{r.text}</p>
                 <small style={{ color: "var(--nx-muted)" }}>{name(r.productSlug)} · {r.city || "—"} · {r.source} · {dateFr(r.createdAt)}</small>
               </div>

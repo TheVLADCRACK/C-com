@@ -1,3 +1,6 @@
+import { type Cur, FCFA, inCur, localTotal, toLocal } from "./countries";
+import { type T, translator } from "./i18n";
+
 // Bordereau de commande minimaliste en PDF (une page A5), sans dépendance. Utilisable navigateur et serveur.
 // Volontairement sans téléphone ni email : le numéro de commande suffit pour le suivi.
 
@@ -13,6 +16,8 @@ export type Slip = {
   paymentFee?: number;
   paymentLabel?: string;
   total: number;
+  /** Monnaie vue par le client (FCFA par défaut). */
+  cur?: Cur;
   paid: boolean;
   trackUrl: string;
   /** Facture (commande payée en ligne) : client, référence et montant débité par le prestataire (frais inclus). */
@@ -38,41 +43,42 @@ export function ansi(s: string): string {
 
 // shortcut: largeur approximative (Helvetica ≈ 0,55 em, espace 0,28) pour aligner à droite ; suffisant pour des montants.
 export const width = (s: string, size: number) => [...s].reduce((w, ch) => w + (ch === " " ? 0.28 : /[A-Z]/.test(ch) ? 0.67 : 0.55), 0) * size;
-const fmt = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} FCFA`;
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export function slipPdf(s: Slip): Uint8Array {
+export function slipPdf(s: Slip, t: T = translator(null), locale = "fr-FR"): Uint8Array {
+  const cur = s.cur ?? FCFA, fmt = (n: number) => inCur(toLocal(n, cur), cur);
+  const day = (d: string) => new Date(d).toLocaleString(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Douala" });
   const ops: string[] = [];
-  const text = (x: number, y: number, t: string, size = 10, bold = false, gray = 0) =>
-    ops.push(`BT ${gray} g /${bold ? "F2" : "F1"} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${ansi(t)}) Tj ET`);
-  const right = (y: number, t: string, size = 10, bold = false, gray = 0) => text(W - M - width(t, size), y, t, size, bold, gray);
+  const text = (x: number, y: number, s: string, size = 10, bold = false, gray = 0) =>
+    ops.push(`BT ${gray} g /${bold ? "F2" : "F1"} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${ansi(s)}) Tj ET`);
+  const right = (y: number, s: string, size = 10, bold = false, gray = 0) => text(W - M - width(s, size), y, s, size, bold, gray);
   const rule = (y: number, gray = 0.85) => ops.push(`${gray} G 0.6 w ${M} ${y} m ${W - M} ${y} l S`);
 
   let y = H - M - 14;
   text(M, y, s.store, 18, true);
-  right(y + 2, s.invoice ? "Facture" : "Bordereau de commande", s.invoice ? 12 : 9, !!s.invoice, s.invoice ? 0 : 0.45);
+  right(y + 2, s.invoice ? t("Facture") : t("Bordereau de commande"), s.invoice ? 12 : 9, !!s.invoice, s.invoice ? 0 : 0.45);
   y -= 34;
-  text(M, y, "Commande", 9, false, 0.45);
+  text(M, y, t("Commande"), 9, false, 0.45);
   right(y, "Date", 9, false, 0.45);
   y -= 16;
   text(M, y, s.number, 14, true);
-  right(y, new Date(s.placedAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Douala" }), 10);
+  right(y, day(s.placedAt), 10);
   if (s.invoice) {
     y -= 20;
-    text(M, y, `Facturé à : ${cut(s.invoice.customer, 40)}${s.invoice.city ? `, ${s.invoice.city}` : ""}`, 9.5);
+    text(M, y, `${t("Facturé à :")} ${cut(s.invoice.customer, 40)}${s.invoice.city ? `, ${s.invoice.city}` : ""}`, 9.5);
     y -= 14;
-    text(M, y, `Payé le ${new Date(s.invoice.paidAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Douala" })}${s.invoice.reference ? ` · réf. ${s.invoice.reference}` : ""}`, 9, false, 0.45);
+    text(M, y, `${t("Payé le {0}", day(s.invoice.paidAt))}${s.invoice.reference ? ` · réf. ${s.invoice.reference}` : ""}`, 9, false, 0.45);
   }
   y -= 22;
   rule(y);
 
   y -= 22;
-  text(M, y, "Article", 9, false, 0.45);
-  right(y, "Montant", 9, false, 0.45);
+  text(M, y, t("Article"), 9, false, 0.45);
+  right(y, t("Montant"), 9, false, 0.45);
   for (const l of s.lines.slice(0, 12)) {
     y -= 22;
     text(M, y, cut(l.name, 46), 10.5, true);
-    right(y, fmt(l.unitPrice * l.quantity), 10.5);
+    right(y, inCur(toLocal(l.unitPrice, cur) * l.quantity, cur), 10.5);
     y -= 13;
     text(M, y, `${l.variant && l.variant !== "Standard" ? `${l.variant} · ` : ""}${l.quantity} × ${fmt(l.unitPrice)}`, 9, false, 0.45);
   }
@@ -80,23 +86,24 @@ export function slipPdf(s: Slip): Uint8Array {
   rule(y);
 
   const row = (label: string, value: string, bold = false, size = 10) => { y -= 18; text(M, y, label, size, bold); right(y, value, size, bold); };
-  row("Sous-total", fmt(s.subtotal));
-  row("Livraison", s.shipping > 0 ? fmt(s.shipping) : "Offerte");
-  if (s.discount) row("Remise", `- ${fmt(s.discount)}`);
-  if (s.paymentFee) row(`Frais ${s.paymentLabel ?? "de paiement"}`, fmt(s.paymentFee));
+  const items = s.lines.map((l) => ({ price: l.unitPrice, qty: l.quantity }));
+  row(t("Sous-total"), inCur(localTotal({ lines: items, shipping: 0 }, cur), cur));
+  row(t("Livraison"), s.shipping > 0 ? fmt(s.shipping) : t("Offerte"));
+  if (s.discount) row(t("Remise"), `- ${fmt(s.discount)}`);
+  if (s.paymentFee) row(t("Frais de paiement"), fmt(s.paymentFee));
   y -= 6;
-  row("Total", fmt(s.total), true, 13);
+  row(t("Total"), inCur(localTotal({ lines: items, shipping: s.shipping, discount: s.discount, fee: s.paymentFee }, cur), cur), true, 13);
   if (s.invoice && s.invoice.charged > s.total) {
-    row("Frais du prestataire de paiement", fmt(s.invoice.charged - s.total), false, 9);
-    row("Montant débité", fmt(s.invoice.charged), true, 10);
+    row(t("Frais du prestataire de paiement"), fmt(s.invoice.charged - s.total), false, 9);
+    row(t("Montant débité"), fmt(s.invoice.charged), true, 10);
   }
 
   y -= 34;
-  const label = s.paid ? `Payé${s.paymentLabel ? ` par ${s.paymentLabel}` : ""}` : "Paiement en attente : à régler à la livraison";
+  const label = s.paid ? s.paymentLabel ? t("Payé par {0}", s.paymentLabel) : t("Payé") : t("Paiement en attente : à régler à la livraison");
   ops.push(`${s.paid ? "0.9 0.97 0.92" : "0.99 0.95 0.86"} rg ${M} ${y - 10} ${W - 2 * M} 30 re f`);
   text(M + 12, y, label, 11, true, 0);
 
-  text(M, M + 14, s.invoice ? "Facture établie à partir de la commande et de la confirmation de paiement." : "Suivez votre commande avec ce numéro :", 8.5, false, 0.45);
+  text(M, M + 14, s.invoice ? t("Facture établie à partir de la commande et de la confirmation de paiement.") : t("Suivez votre commande avec ce numéro :"), 8.5, false, 0.45);
   text(M, M, cut(s.trackUrl, 70), 8.5, false, 0.2);
 
   return pdfFile(ops.join("\n"), W, H);

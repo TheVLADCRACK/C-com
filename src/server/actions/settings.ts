@@ -1,15 +1,15 @@
 "use server";
 // Paramètres, contenu et catalogue d'une boutique. Même règle que manage.ts : session + permission, Zod strict,
 // écriture filtrée par store_id, journal d'audit, rafraîchissement de l'outil et de la boutique publique.
-import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { one, q, tx } from "@/lib/db";
+import { isCountry, mobileOf } from "@/lib/countries";
 import { normalizeCmPhone } from "@/lib/format";
 import { validIds } from "@/lib/pixels";
-import type { Permission } from "@/lib/access";
-import { audit, FRONT_TAG, requirePermission, type Staff } from "@/server/auth";
-import { DEFAULT_WA, getPages, getStore, type StoreFull } from "@/server/repo";
+import { audit } from "@/server/auth";
+import { refreshStore as refresh, storeCtx as ctx } from "@/server/guard";
+import { DEFAULT_WA, getPages } from "@/server/repo";
 import { reviewCount } from "@/server/sections";
 import type { ActionResult } from "./manage";
 
@@ -18,13 +18,6 @@ const text = (max: number) => z.string().trim().max(max);
 const slugRe = /^[a-z0-9-]{2,60}$/;
 const lines = (s: string, max = 40) => s.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, max);
 
-async function ctx(storeSlug: string, permission: Permission): Promise<{ staff: Staff; store: StoreFull }> {
-  const store = await getStore(z.string().regex(/^[a-z0-9-]{2,40}$/).parse(storeSlug));
-  if (!store) throw new Error("Boutique introuvable");
-  const staff = await requirePermission(permission, store.id);
-  return { staff, store };
-}
-const refresh = (slug: string) => { revalidatePath(`/b/${slug}`, "layout"); revalidatePath(`/s/${slug}`, "layout"); revalidateTag(FRONT_TAG, { expire: 0 }); };
 const get = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /* ───────────── Paramètres de la boutique ───────────── */
@@ -35,24 +28,25 @@ const Settings = z.object({
   facebook: z.url().startsWith("https://").max(200).or(z.literal("")), instagram: z.url().startsWith("https://").max(200).or(z.literal("")), tiktok: z.url().startsWith("https://").max(200).or(z.literal("")),
   eurRate: z.coerce.number().positive().max(10_000), taxRate: z.coerce.number().min(0).max(100), lowStock: z.coerce.number().int().min(0).max(10_000),
   withdrawRate: z.preprocess((x) => String(x).replace(",", "."), z.coerce.number().min(0).max(20)), stateTax: z.coerce.number().int().min(0).max(100_000), cartDelay: z.coerce.number().int().min(5).max(1440),
-  waConfirm: text(1000), waShip: text(1000), waDelivered: text(1000), waCart: text(1000),
+  waConfirm: text(1000), waShip: text(1000), waDelivered: text(1000), waCart: text(1000), waReview: text(1000), english: z.enum(["on", ""]),
   couriers: z.string().max(2000), chargeCategories: z.string().max(2000),
 }).strict();
 
 export async function saveStoreSettings(storeSlug: string, _: ActionResult | undefined, f: FormData): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "settings.update");
-  const d = Settings.safeParse(Object.fromEntries(["name", "tagline", "status", "phone", "whatsapp", "email", "hours", "facebook", "instagram", "tiktok", "eurRate", "taxRate", "lowStock", "withdrawRate", "stateTax", "cartDelay", "waConfirm", "waShip", "waDelivered", "waCart", "couriers", "chargeCategories"].map((k) => [k, get(f, k).trim()])));
+  const d = Settings.safeParse(Object.fromEntries(["name", "tagline", "status", "phone", "whatsapp", "email", "hours", "facebook", "instagram", "tiktok", "eurRate", "taxRate", "lowStock", "withdrawRate", "stateTax", "cartDelay", "waConfirm", "waShip", "waDelivered", "waCart", "waReview", "english", "couriers", "chargeCategories"].map((k) => [k, get(f, k).trim()])));
   if (!d.success) return fail("Vérifiez les champs (liens en https://, email valide, taux numériques).");
   const v = d.data;
-  const phone = v.phone ? normalizeCmPhone(v.phone) : "";
-  const whatsapp = v.whatsapp ? normalizeCmPhone(v.whatsapp) : "";
-  if (phone === null || whatsapp === null) return fail("Téléphone ou WhatsApp : numéro camerounais attendu.");
+  const home = store.settings.countries[0]!, number = (raw: string) => (raw ? normalizeCmPhone(raw) ?? mobileOf(raw, home) : "");
+  const phone = number(v.phone), whatsapp = number(v.whatsapp);
+  if (phone === null || whatsapp === null) return fail("Téléphone ou WhatsApp : numéro invalide. Ajoutez l'indicatif, par exemple +237.");
   if (v.status === "active" && store.status !== "active") {
     const left = reviewCount([...store.sections, ...(await getPages(store.id)).flatMap((p) => p.sections)]);
     if (left) return fail(`Avant la mise en ligne, remplacez ou confirmez ${left} texte${left > 1 ? "s" : ""} d'exemple dans l'éditeur (accueil et pages).`);
   }
-  const wa = { confirm: v.waConfirm || DEFAULT_WA.confirm, ship: v.waShip || DEFAULT_WA.ship, delivered: v.waDelivered || DEFAULT_WA.delivered, cart: v.waCart || DEFAULT_WA.cart };
-  const settings = { ...store.settings, eurRate: v.eurRate, taxRate: v.taxRate / 100, lowStock: v.lowStock, withdrawRate: v.withdrawRate / 100, stateTax: v.stateTax, cartDelay: v.cartDelay, wa, lists: { ...store.settings.lists, couriers: lines(v.couriers), chargeCategories: lines(v.chargeCategories) } };
+  if (v.waReview && !v.waReview.includes("{lien}")) return fail("Le message de demande d'avis doit contenir {lien}.");
+  const wa = { confirm: v.waConfirm || DEFAULT_WA.confirm, ship: v.waShip || DEFAULT_WA.ship, delivered: v.waDelivered || DEFAULT_WA.delivered, cart: v.waCart || DEFAULT_WA.cart, review: v.waReview || DEFAULT_WA.review };
+  const settings = { ...store.settings, eurRate: v.eurRate, taxRate: v.taxRate / 100, lowStock: v.lowStock, withdrawRate: v.withdrawRate / 100, stateTax: v.stateTax, cartDelay: v.cartDelay, english: v.english === "on", wa, lists: { ...store.settings.lists, couriers: lines(v.couriers), chargeCategories: lines(v.chargeCategories) } };
   await q(`UPDATE ecom.stores SET name = $2, tagline = $3, status = $4, contact = $5, social = $6, settings = $7 WHERE id = $1`, [
     store.id, v.name, v.tagline, v.status, { phone, whatsapp, email: v.email, hours: v.hours }, { facebook: v.facebook, instagram: v.instagram, tiktok: v.tiktok }, settings]);
   await audit(staff, store.id, "Paramètres modifiés", store.slug, { status: v.status, eurRate: v.eurRate, taxRate: v.taxRate, lowStock: v.lowStock, withdrawRate: v.withdrawRate, stateTax: v.stateTax, cartDelay: v.cartDelay });
@@ -90,18 +84,18 @@ export async function savePixels(storeSlug: string, input: z.input<typeof Pixels
 
 /* ───────────── Livraison (villes) ───────────── */
 
-const CityIn = z.object({ id: z.uuid().or(z.literal("")), name: text(60).min(2), fee: z.coerce.number().int().min(0).max(100_000), etaMin: z.coerce.number().int().min(10).max(20_160), etaMax: z.coerce.number().int().min(10).max(20_160), active: z.boolean(), neighborhoods: z.string().max(6000) }).strict();
+const CityIn = z.object({ id: z.uuid().or(z.literal("")), country: z.string().refine(isCountry), name: text(60).min(2), fee: z.coerce.number().int().min(0).max(100_000), etaMin: z.coerce.number().int().min(10).max(20_160), etaMax: z.coerce.number().int().min(10).max(20_160), active: z.boolean(), neighborhoods: z.string().max(6000) }).strict();
 
 export async function saveCity(storeSlug: string, _: ActionResult | undefined, f: FormData): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "delivery.update");
-  const d = CityIn.safeParse({ id: get(f, "id"), name: get(f, "name"), fee: get(f, "fee") || 0, etaMin: get(f, "etaMin"), etaMax: get(f, "etaMax"), active: f.get("active") === "on", neighborhoods: get(f, "neighborhoods") });
+  const d = CityIn.safeParse({ id: get(f, "id"), country: get(f, "country"), name: get(f, "name"), fee: get(f, "fee") || 0, etaMin: get(f, "etaMin"), etaMax: get(f, "etaMax"), active: f.get("active") === "on", neighborhoods: get(f, "neighborhoods") });
   if (!d.success) return fail("Ville, frais et délais (en minutes) obligatoires.");
   const v = d.data;
   if (v.etaMax < v.etaMin) return fail("Le délai maximum doit être après le minimum.");
-  if (await one("SELECT 1 FROM ecom.cities WHERE store_id = $1 AND lower(name) = lower($2) AND id::text <> $3", [store.id, v.name, v.id])) return fail("Cette ville existe déjà.");
+  if (await one("SELECT 1 FROM ecom.cities WHERE store_id = $1 AND lower(name) = lower($2) AND id::text <> $3 AND country = $4", [store.id, v.name, v.id, v.country])) return fail("Cette ville existe déjà.");
   const quarters = lines(v.neighborhoods, 200);
-  if (v.id) await q("UPDATE ecom.cities SET name = $3, fee = $4, eta_min = $5, eta_max = $6, active = $7, neighborhoods = $8 WHERE store_id = $1 AND id = $2", [store.id, v.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters]);
-  else await q("INSERT INTO ecom.cities (store_id, name, fee, eta_min, eta_max, active, neighborhoods, position) VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT coalesce(max(position),0)+1 FROM ecom.cities WHERE store_id = $1))", [store.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters]);
+  if (v.id) await q("UPDATE ecom.cities SET name = $3, fee = $4, eta_min = $5, eta_max = $6, active = $7, neighborhoods = $8, country = $9 WHERE store_id = $1 AND id = $2", [store.id, v.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters, v.country]);
+  else await q("INSERT INTO ecom.cities (store_id, name, fee, eta_min, eta_max, active, neighborhoods, country, position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT coalesce(max(position),0)+1 FROM ecom.cities WHERE store_id = $1))", [store.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters, v.country]);
   await audit(staff, store.id, v.id ? "Ville modifiée" : "Ville ajoutée", v.name, { fee: v.fee, etaMin: v.etaMin, etaMax: v.etaMax, active: v.active });
   refresh(store.slug);
   return { ok: true, message: "Ville enregistrée." };
@@ -114,6 +108,8 @@ const ProductIn = z.object({
   name: text(120).min(2), slug: z.string().regex(slugRe), short: text(400), status: z.enum(["active", "draft", "archived"]), categoryPath: z.string().max(120), brand: text(60),
   seoTitle: text(70), seoDescription: text(170), variants: z.array(VariantIn).min(1).max(30),
   soldOutWhenEmpty: z.boolean(),
+  /** Adresse du produit complémentaire proposé au panier. Vide = aucun. */
+  companion: z.string().regex(slugRe).or(z.literal("")),
   /** Produit des achats (stock) auquel la fiche se rattache : ses SKU y sont reliés. Vide = aucun. */
   stockProduct: text(80),
   /** Images envoyées avant le premier enregistrement (création seulement). */
@@ -129,15 +125,18 @@ export async function saveProduct(storeSlug: string, currentSlug: string, input:
   if (v.variants.some((x) => x.compareAt !== null && x.compareAt <= x.price)) return fail("Le prix barré doit être supérieur au prix.");
   if (!(await one("SELECT 1 FROM ecom.categories WHERE store_id = $1 AND path = $2", [store.id, v.categoryPath]))) return fail("Catégorie inconnue.");
   if (v.stockProduct && !(await one("SELECT 1 FROM ecom.lots WHERE store_id = $1 AND product = $2", [store.id, v.stockProduct]))) return fail("Produit en stock inconnu.");
+  if (v.companion && (v.companion === v.slug || !(await one("SELECT 1 FROM ecom.products WHERE store_id = $1 AND slug = $2", [store.id, v.companion])))) return fail("Produit complémentaire inconnu.");
   const res = await tx(async (t) => {
     const existing = currentSlug === "nouveau" ? null : await t.one<{ id: string }>("SELECT id FROM ecom.products WHERE store_id = $1 AND slug = $2 FOR UPDATE", [store.id, currentSlug]);
     if (currentSlug !== "nouveau" && !existing) return fail("Produit introuvable.");
     const clash = await t.one<{ id: string }>("SELECT id FROM ecom.products WHERE store_id = $1 AND slug = $2", [store.id, v.slug]);
     if (clash && clash.id !== existing?.id) return fail("Cette adresse est déjà utilisée par un autre produit.");
     const id = existing
-      ? (await t.q("UPDATE ecom.products SET name=$3, slug=$4, short=$5, status=$6, category_path=$7, brand=$8, seo_title=$9, seo_description=$10, sold_out_when_empty=$11 WHERE store_id=$1 AND id=$2", [store.id, existing.id, v.name, v.slug, v.short, v.status, v.categoryPath, v.brand || null, v.seoTitle, v.seoDescription, v.soldOutWhenEmpty]), existing.id)
-      : (await t.one<{ id: string }>("INSERT INTO ecom.products (store_id, name, slug, short, status, category_path, brand, seo_title, seo_description, sold_out_when_empty, position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,(SELECT coalesce(max(position),0)+1 FROM ecom.products WHERE store_id=$1)) RETURNING id",
-          [store.id, v.name, v.slug, v.short, v.status, v.categoryPath, v.brand || null, v.seoTitle, v.seoDescription, v.soldOutWhenEmpty]))!.id;
+      ? (await t.q("UPDATE ecom.products SET name=$3, slug=$4, short=$5, status=$6, category_path=$7, brand=$8, seo_title=$9, seo_description=$10, sold_out_when_empty=$11, companion=$12 WHERE store_id=$1 AND id=$2", [store.id, existing.id, v.name, v.slug, v.short, v.status, v.categoryPath, v.brand || null, v.seoTitle, v.seoDescription, v.soldOutWhenEmpty, v.companion]), existing.id)
+      : (await t.one<{ id: string }>("INSERT INTO ecom.products (store_id, name, slug, short, status, category_path, brand, seo_title, seo_description, sold_out_when_empty, companion, position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,(SELECT coalesce(max(position),0)+1 FROM ecom.products WHERE store_id=$1)) RETURNING id",
+          [store.id, v.name, v.slug, v.short, v.status, v.categoryPath, v.brand || null, v.seoTitle, v.seoDescription, v.soldOutWhenEmpty, v.companion]))!.id;
+    // Adresse changée : les produits qui le proposaient en complément suivent.
+    if (existing && currentSlug !== v.slug) await t.q("UPDATE ecom.products SET companion = $3 WHERE store_id = $1 AND companion = $2", [store.id, currentSlug, v.slug]);
     if (!existing) for (const [i, im] of v.images.entries()) {
       await t.q("INSERT INTO ecom.product_images (store_id, product_id, src, src_set, alt, width, height, kind, position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         [store.id, id, im.src, im.srcSet, im.alt || v.name, im.width, im.height, im.kind, i + 1]);
@@ -290,7 +289,7 @@ export async function deleteCategory(storeSlug: string, path: string): Promise<v
 const PageKey = z.enum(["assure", "benefits", "blocks", "howto", "reviews", "faq", "related"]);
 const ProductPageIn = z.object({
   sections: z.array(z.object({ key: PageKey, enabled: z.boolean() }).strict()).length(7).refine((a) => new Set(a.map((s) => s.key)).size === 7),
-  addToCart: z.boolean(), buyNow: z.boolean(),
+  addToCart: z.boolean(), buyNow: z.boolean(), whatsapp: z.boolean(),
   assure: z.array(z.object({ icon: z.enum(["cash", "truck", "phone", "refresh", "shield", "gift", "star", "clock"]), text: text(80).min(1) }).strict()).max(6),
 }).strict().refine((p) => p.addToCart || p.buyNow, "Gardez au moins un bouton d'achat.");
 

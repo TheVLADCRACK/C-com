@@ -1,9 +1,11 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
+import { COUNTRY, isFcfa } from "@/lib/countries";
 import type { Store } from "@/lib/types";
 import { FRONT_TAG } from "./auth";
 import { payCountries } from "./payments";
+import { getRates } from "./rates";
 import * as repo from "./repo";
 
 /**
@@ -22,11 +24,19 @@ export const frontCatalog = kept("catalogue", (storeId: string) => repo.getCatal
 export const frontPosts = kept("articles", (storeId: string) => repo.getPosts(storeId));
 export const frontCities = kept("villes", (storeId: string) => repo.getCities(storeId));
 export const frontPageLinks = kept("menus", (storeId: string) => repo.getPageLinks(storeId));
-export const frontCountries = kept("pays", () => payCountries());
+/** Pays où l'on paie en ligne : seulement ceux en francs CFA, la monnaie des montants demandés. */
+export const frontCountries = kept("pays", async () => (await payCountries()).filter((c) => isFcfa(COUNTRY[c]!.cur)));
 export const frontSold = kept("ventes", async (storeId: string) => [...(await repo.getSoldBySku(storeId))]);
-/** Promotions utiles à la boutique publique : celles à venir ou en cours. Un code n'en sort que si le commerçant l'affiche lui-même. */
-export const frontPromos = kept("promotions", async (storeId: string) =>
-  (await repo.getPromotions(storeId)).filter((p) => p.active && (!p.endsAt || Date.parse(p.endsAt) > Date.now()) && (p.maxUses === null || p.used < p.maxUses) && (!p.code || p.banner || p.popup))
-    .map(({ given: _g, sales: _s, ...p }) => p));
+/** Fenêtres actives, promotions utiles (à venir ou en cours) et présence d'un code. Un code n'en sort que si le commerçant l'affiche lui-même. */
+export const frontPromos = kept("promotions", async (storeId: string) => {
+  const [all, popups] = await Promise.all([repo.getPromotions(storeId), repo.getPopups(storeId)]);
+  const open = all.filter((p) => p.active && (!p.endsAt || Date.parse(p.endsAt) > Date.now()) && (p.maxUses === null || p.used < p.maxUses)).map(({ given: _g, sales: _s, ...p }) => p);
+  const active = popups.filter((p) => p.active);
+  // Le code d'une fenêtre « email ou WhatsApp » n'est donné qu'après l'inscription (action subscribe).
+  const inPopup = new Set(active.filter((p) => p.kind !== "contact").map((p) => p.promotionId));
+  return { promos: open.filter((p) => !p.code || p.banner || inPopup.has(p.id)), popups: active, hasCode: open.some((p) => p.code) };
+});
+export const frontRates = kept("cours", () => getRates());
+export const frontTranslations = kept("traductions", (storeId: string) => repo.getTranslations(storeId));
 const reviews = kept("avis", async (id: string, slug: string) => (await repo.getReviews({ id, slug } as Store)).filter((r) => r.published && r.consent));
 export const frontReviews = (s: Store) => reviews(s.id, s.slug);

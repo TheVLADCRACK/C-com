@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { EnglishPanel } from "@/components/platform/translation-editor";
+import { textsIn } from "@/lib/i18n";
+import { withEnglish } from "@/server/texts";
 import { ContentEditor } from "@/components/platform/content-editor";
 import { loadStore } from "@/components/platform/store-ctx";
 import { savePost } from "@/server/actions/settings";
@@ -12,6 +15,7 @@ export default async function ArticleEdit({ params }: { params: Promise<{ store:
   return (
     <ContentEditor
       kind="article"
+      extra={post && store.settings.english && <EnglishPanel storeSlug={store.slug} from="site" items={await withEnglish(store.id, textsIn(post.title, post.excerpt, post.category, post.bodyMd))} />}
       back={`${base}/articles`}
       title={post?.title ?? ""}
       url={post ? `/s/${store.slug}/blog/${post.slug}` : null}

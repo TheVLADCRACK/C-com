@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { loadStore } from "@/components/platform/store-ctx";
 import { ProductEditor } from "@/components/platform/product-editor";
 import { ProductBlocksEditor } from "@/components/platform/product-page-editor";
+import { EnglishPanel } from "@/components/platform/translation-editor";
+import { productTexts, withEnglish } from "@/server/texts";
 import Link from "next/link";
 import { stockLeft } from "@/lib/finance";
 
@@ -24,8 +26,9 @@ export default async function ProductEdit({ params }: { params: Promise<{ store:
     .sort((a, b) => a.product.localeCompare(b.product, "fr"));
   return (
     <>
-      <ProductEditor storeSlug={store.slug} base={base} product={p} categories={categories} stockItems={stockItems} />
+      <ProductEditor storeSlug={store.slug} base={base} product={p} categories={categories} stockItems={stockItems} others={products.filter((x) => x.slug !== slug && x.status === "active").map(({ slug, name }) => ({ slug, name }))} />
       {p && <ProductBlocksEditor key={p.slug} storeSlug={store.slug} productSlug={p.slug} initial={p.body} images={p.images.map(({ src, alt }) => ({ src, alt }))} />}
+      {p && store.settings.english && <EnglishPanel storeSlug={store.slug} from="produit" items={await withEnglish(store.id, productTexts(p))} />}
       {p && <p className="muted" style={{ fontSize: 13 }}>Ordre des sections commun à tous les produits : <Link href={`${base}/editeur?page=_produit`} style={{ color: "var(--nx-accent)" }}>modèle de page produit</Link>.</p>}
       {p && p.specs.length > 0 && (
         <section className="nx-panel">
