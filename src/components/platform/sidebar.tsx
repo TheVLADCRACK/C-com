@@ -38,6 +38,7 @@ export function Sidebar({ stores, pending, unread = {}, errors, access, user }: 
         { title: "Site", items: [
           { href: `${b}/editeur`, label: "Éditeur de site", area: "site", icon: "layout" },
           { href: `${b}/popups`, label: "Fenêtres", area: "site", icon: "layers" },
+          { href: `${b}/boutons`, label: "Boutons de commande", area: "reglages", icon: "zap" },
           { href: `${b}/formulaire`, label: "Formulaire de commande", area: "reglages", icon: "receipt" },
           { href: `${b}/categories`, label: "Catégories", area: "catalogue", icon: "tag" },
           { href: `${b}/articles`, label: "Articles", area: "site", icon: "pen" },

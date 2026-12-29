@@ -172,7 +172,7 @@ export function StoreEditor({ page, pages, live, initial, contact, cats, library
             </>) : current.type === "core" ? <>
               {(current.part === "page" || current.part === "achat") && page !== "_produit" && <label className="nx-check"><input type="checkbox" checked={!!current.bare} onChange={(e) => patch(current.id, (s) => ({ ...s, bare: e.target.checked }) as Section)} /> Masquer son titre, car une section en affiche déjà un</label>}
               <p className="nx-sample">{fixed(current) ? "Indispensable à la page : vous pouvez le déplacer et l'entourer de sections." : "Rempli par vos données. Vous pouvez le déplacer, le masquer ou le retirer."}</p>
-              {page === "_produit" && <a className="nx-btn sm" href={`/b/${slug}/editeur/produit`}>Boutons d'achat et garanties</a>}
+              {page === "_produit" && <a className="nx-btn sm" href={`/b/${slug}/boutons`}>Boutons d'achat et garanties</a>}
             </> : <LegacyFields key={current.id} s={current} products={refs.products} onChange={(p) => patch(current.id, (s) => ({ ...s, ...p }) as Section, `${current.id}:${Object.keys(p)[0]}`)} />}
           </div>
         ) : <>

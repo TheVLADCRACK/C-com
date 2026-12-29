@@ -9,7 +9,7 @@ import { ThemeToggle } from "./theme-toggle";
 const LABELS: Record<string, string> = {
   b: "", commandes: "Commandes", surveillance: "Surveillance", telegram: "Alertes Telegram", produits: "Produits", categories: "Catégories", clients: "Clients", livraison: "Livraison", paiements: "Paiements",
   editeur: "Éditeur de site", articles: "Articles", pages: "Pages", parametres: "Paramètres", boutiques: "Boutiques", nouvelle: "Nouvelle boutique", modifier: "Modifier", produit: "Page produit",
-  nouveau: "Nouveau", equipe: "Équipe", messages: "Messages", avis: "Avis clients", promotions: "Promotions", compta: "Comptabilité", achats: "Achats et stock", depenses: "Dépenses et pertes", campagnes: "Campagnes et pixels", journal: "Journal d'activité", suivi: "Pixels et suivi", paniers: "Relances", popups: "Fenêtres", formulaire: "Formulaire de commande", anglais: "Version anglaise", importer: "Importer",
+  nouveau: "Nouveau", equipe: "Équipe", messages: "Messages", avis: "Avis clients", promotions: "Promotions", compta: "Comptabilité", achats: "Achats et stock", depenses: "Dépenses et pertes", campagnes: "Campagnes et pixels", journal: "Journal d'activité", suivi: "Pixels et suivi", paniers: "Relances", popups: "Fenêtres", boutons: "Boutons de commande", formulaire: "Formulaire de commande", anglais: "Version anglaise", importer: "Importer",
 };
 
 export function Topbar({ storeNames, places }: { storeNames: Record<string, string>; places: Place[] }) {

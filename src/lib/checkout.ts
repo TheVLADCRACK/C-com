@@ -13,6 +13,8 @@ export type CustomField = { id: string; label: string; required: boolean; option
 export type Checkout = { fields: Record<FieldKey, FieldMode>; custom: CustomField[]; /** Lien « J'ai un code promo », s'il existe un code en cours. */ promo: boolean };
 
 export const DEFAULT_CHECKOUT: Checkout = { fields: { whatsapp: "on", email: "on", neighborhood: "required", landmark: "on", note: "on" }, custom: [], promo: true };
+/** Formulaire court de la commande rapide et de WhatsApp : ville et lieu de livraison, rien d'autre. */
+export const QUICK_CHECKOUT: Checkout = { fields: { whatsapp: "off", email: "off", neighborhood: "required", landmark: "off", note: "off" }, custom: [], promo: false };
 export const withCheckout = (c?: Partial<Checkout>): Checkout => ({ ...DEFAULT_CHECKOUT, ...c, fields: { ...DEFAULT_CHECKOUT.fields, ...c?.fields } });
 
 export type Answers = Partial<Record<FieldKey, string>> & { extra: Record<string, string> };

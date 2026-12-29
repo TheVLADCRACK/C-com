@@ -81,7 +81,7 @@ export type ProductBlock =
 
 /** Modèle de page produit d'une boutique : ordre et visibilité des sections, boutons d'achat, garanties affichées. */
 export type ProductPageKey = "assure" | "benefits" | "blocks" | "howto" | "reviews" | "faq" | "related";
-export type ProductPage = { sections: { key: ProductPageKey; enabled: boolean }[]; addToCart: boolean; buyNow: boolean; /** Bouton « Commander sur WhatsApp », si la boutique a un numéro WhatsApp. */ whatsapp: boolean; assure: { icon: "cash" | "truck" | "phone" | "refresh" | "shield" | "gift" | "star" | "clock"; text: string }[] };
+export type ProductPage = { sections: { key: ProductPageKey; enabled: boolean }[]; addToCart: boolean; buyNow: boolean; /** Commande rapide : « Commander » ouvre un formulaire court sur la fiche, sans panier. */ quick: boolean; /** Bouton « Commander sur WhatsApp », si la boutique a un numéro WhatsApp. */ whatsapp: boolean; assure: { icon: "cash" | "truck" | "phone" | "refresh" | "shield" | "gift" | "star" | "clock"; text: string }[] };
 
 export type Category = { id: string; slug: string; path: string; name: string; description: string; parentPath: string | null };
 

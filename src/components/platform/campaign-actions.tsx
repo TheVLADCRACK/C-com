@@ -22,13 +22,13 @@ export function CampaignActions({ storeSlug, id, running, start: startDate, end 
         <button type="button" className="nx-btn sm" disabled={pending} onClick={() => setAdd("")}><Icon name="plus" size={13} /> Budget</button>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); const n = Number(add.replace(/\s/g, "").replace(",", ".")); if (n > 0) run({ action: "budget", add: n }); }} style={{ display: "flex", gap: 4 }}>
-          <input className="nx-input mono" style={{ width: 90, height: 30 }} inputMode="decimal" autoFocus placeholder="Montant" aria-label="Budget à ajouter (devise de la campagne)" value={add} onChange={(e) => setAdd(e.target.value)} />
+          <input className="nx-input mono" style={{ width: 100, height: 32 }} inputMode="decimal" autoFocus placeholder="Montant" aria-label="Budget à ajouter (devise de la campagne)" value={add} onChange={(e) => setAdd(e.target.value)} />
           <button className="nx-btn sm dark" disabled={pending}>OK</button>
         </form>
       )}
       {stopOn !== null ? (
         <form onSubmit={(e) => { e.preventDefault(); if (stopOn) run({ action: "stop", end: stopOn }); }} style={{ display: "flex", gap: 4 }}>
-          <input type="date" className="nx-input mono" style={{ height: 30 }} min={startDate} max={today} value={stopOn} onChange={(e) => setStopOn(e.target.value)} aria-label="Date de fin de la campagne" />
+          <input type="date" className="nx-input mono" style={{ width: 150, height: 32 }} min={startDate} max={today} value={stopOn} onChange={(e) => setStopOn(e.target.value)} aria-label="Date de fin de la campagne" />
           <button className="nx-btn sm dark" disabled={pending}>{running ? "Arrêter" : "OK"}</button>
         </form>
       ) : running ? (

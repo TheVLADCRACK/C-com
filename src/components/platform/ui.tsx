@@ -1,3 +1,4 @@
+import { orderText } from "@/lib/wa";
 import Link from "next/link";
 import { OrderMenu } from "./order-menu";
 import { dateTimeFr, todayDouala, xaf } from "@/lib/format";
@@ -59,7 +60,7 @@ export function OrdersTable({ orders, base, compact = false }: { orders: Order[]
               {!compact && <td className="wide"><PayPill s={o.paymentStatus} /></td>}
               {!compact && <td className="wide"><ShipPill s={o.fulfillmentStatus} /></td>}
               <td className="right mono">{xaf(o.total)}</td>
-              <td><OrderMenu storeSlug={storeSlug} base={base} number={o.number} archived={!!o.archived} editable={!o.archived && ["pending", "confirmed", "processing", "packed"].includes(o.status)} /></td>
+              <td><OrderMenu storeSlug={storeSlug} base={base} number={o.number} text={orderText(o)} archived={!!o.archived} editable={!o.archived && ["pending", "confirmed", "processing", "packed"].includes(o.status)} /></td>
             </tr>
           ))}
         </tbody>

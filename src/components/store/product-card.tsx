@@ -21,7 +21,7 @@ export function offer(p: Product) {
 
 /** Carte produit. Sans `look`, celle choisie pour toute la boutique ; par défaut, « complet » (deux boutons d'achat). */
 export function ProductCard({ p, priority = false, look, ratio }: { p: Product; priority?: boolean; look?: CardStyle; ratio?: string }) {
-  const { base, t, money } = useStore(), shop = useContext(ShopStyleCtx), router = useRouter();
+  const { base, t, money, buy } = useStore(), shop = useContext(ShopStyleCtx), router = useRouter();
   const { first, soldOut, addIt } = useAdd(p), { min, compare, off } = offer(p);
   const style = look ?? shop.card ?? "complet", href = `${base}/produits/${p.slug}`, img = p.images[0], second = shop.hover ? p.images[1] : undefined;
   return (
@@ -32,7 +32,7 @@ export function ProductCard({ p, priority = false, look, ratio }: { p: Product; 
           {second && <img className="second" src={second.src} srcSet={second.srcSet} sizes="300px" alt="" loading="lazy" />}
           {(soldOut || off > 0 || p.tag) && <span className={`sf-chip${soldOut ? " dark" : ""}`}>{soldOut ? t("Épuisé") : off > 0 ? `−${off} %` : p.tag}</span>}
         </Link>
-        {style !== "complet" && !soldOut && <button type="button" className="quick" aria-label={t("Ajouter {0} au panier", p.name)} onClick={addIt}><Icon name="plus" size={18} /></button>}
+        {style !== "complet" && buy.cart && !soldOut && <button type="button" className="quick" aria-label={t("Ajouter {0} au panier", p.name)} onClick={addIt}><Icon name="plus" size={18} /></button>}
       </div>
       <div className="body">
         <h3><Link href={href}>{p.name}</Link></h3>
@@ -43,8 +43,8 @@ export function ProductCard({ p, priority = false, look, ratio }: { p: Product; 
       </div>
       {style === "complet" && (
         <div className="buttons">
-          <button className="sf-btn light" disabled={soldOut} onClick={addIt}>{t("Ajouter")}</button>
-          <button className="sf-btn primary" disabled={soldOut} onClick={() => { router.push(`${base}/commande?article=${encodeURIComponent(first.sku)}&qte=1`); }}>{t("Acheter")}</button>
+          {buy.cart && <button className="sf-btn light" disabled={soldOut} onClick={addIt}>{t("Ajouter")}</button>}
+          {(buy.direct || !buy.cart) && <button className="sf-btn primary" disabled={soldOut} onClick={() => router.push(buy.direct && !buy.quick ? `${base}/commande?article=${encodeURIComponent(first.sku)}&qte=1` : href)}>{t(buy.direct && !buy.quick ? "Acheter" : "Commander")}</button>}
         </div>
       )}
     </article>

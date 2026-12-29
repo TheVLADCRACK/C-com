@@ -16,7 +16,7 @@ function Rights({ stores, areas = [], storeIds = null }: { stores: Store[]; area
       <fieldset className="nx-rights"><legend>Boutiques</legend>
         <label><input type="radio" name="scope" value="all" checked={!some} onChange={() => setSome(false)} /><span><b>Toutes, y compris les prochaines</b></span></label>
         <label><input type="radio" name="scope" value="some" checked={some} onChange={() => setSome(true)} /><span><b>Seulement celles choisies</b></span></label>
-        {some && <div className="nx-chips" style={{ paddingLeft: 26 }}>{stores.map((s) => <label key={s.id}><input type="checkbox" name="stores" value={s.id} defaultChecked={storeIds?.includes(s.id)} />{s.name}</label>)}</div>}
+        {some && <div className="nx-chips" style={{ paddingLeft: 28 }}>{stores.map((s) => <label key={s.id}><input type="checkbox" name="stores" value={s.id} defaultChecked={storeIds?.includes(s.id)} />{s.name}</label>)}</div>}
       </fieldset>
     </>
   );

@@ -2,12 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
-import { lineIn, mobileOf } from "@/lib/countries";
+import { mobileOf } from "@/lib/countries";
+import { QUICK_CHECKOUT } from "@/lib/checkout";
 import { MAX_QTY } from "@/lib/promo";
-import { waLink } from "@/lib/wa";
 import { alertStock } from "@/server/actions/shop";
-import type { Product } from "@/lib/types";
+import type { City, Product } from "@/lib/types";
 import { useStore } from "./cart";
+import { CheckoutForm } from "./checkout-form";
 import { Offers } from "./promo";
 import { track } from "./tracking";
 
@@ -37,10 +38,9 @@ export function Gallery({ images }: { images: Product["images"] }) {
   );
 }
 
-/** Bloc d'achat : prix, version, quantité, boutons, délai par ville, et barre fixe sur mobile quand les boutons sortent de l'écran. */
-/** Boutons affichés selon le modèle de page produit ; `shipNote` vient des villes desservies (frais et délais réels). */
-export function BuyBox({ p, cart = true, direct = true, whatsapp = "", shipNote }: { p: Product; cart?: boolean; direct?: boolean; /** Numéro de la boutique : bouton « Commander sur WhatsApp ». */ whatsapp?: string; shipNote: string }) {
-  const { base, add, t, money, cur } = useStore();
+/** Bloc d'achat : prix, version, quantité, boutons réglés par la boutique, et barre fixe sur mobile quand les boutons sortent de l'écran. `shipNote` vient des villes desservies (frais et délais réels). */
+export function BuyBox({ p, cities, shipNote }: { p: Product; cities: City[]; shipNote: string }) {
+  const { base, storeSlug, add, t, money, buy: { cart, direct, quick, whatsapp } } = useStore();
   const router = useRouter();
   const [sku, setSku] = useState((p.variants.find((v) => v.available > 0) ?? p.variants[0]!).sku);
   const [qty, setQty] = useState(1);
@@ -62,7 +62,10 @@ export function BuyBox({ p, cart = true, direct = true, whatsapp = "", shipNote 
 
   const addIt = () => { add(sku, qty); track("AddToCart", { id: sku, name: p.name, value: v.price * qty }); };
   // Achat direct : le formulaire de commande avec ce seul article, sans passer par le panier.
-  const buyNow = () => router.push(`${base}/commande?article=${encodeURIComponent(sku)}&qte=${qty}`);
+  // Commande rapide ou WhatsApp : formulaire court par-dessus la fiche, sans la quitter.
+  const [ask, setAsk] = useState<"order" | "whatsapp" | null>(null);
+  const buyNow = () => (quick ? setAsk("order") : router.push(`${base}/commande?article=${encodeURIComponent(sku)}&qte=${qty}`));
+  const buyLabel = t(quick ? "Commander" : "Acheter maintenant"), askWa = () => { track("Contact"); setAsk("whatsapp"); };
 
   return (
     <>
@@ -95,8 +98,8 @@ export function BuyBox({ p, cart = true, direct = true, whatsapp = "", shipNote 
       {out && <StockAlert key={sku} sku={sku} />}
       <div className="sf-ctas" ref={ctas}>
         {cart && <button className="sf-btn gold lg block" disabled={out} onClick={addIt}><Icon name="cart" size={18} /> {t("Ajouter au panier")}</button>}
-        {direct && <button className="sf-btn primary lg block" disabled={out} onClick={buyNow}>{t("Acheter maintenant")} <Icon name="arrowRight" size={16} /></button>}
-        {whatsapp && !out && <a className="sf-btn outline lg block" target="_blank" rel="noopener noreferrer" onClick={() => track("Contact")} href={waLink(whatsapp, t("Bonjour, je souhaite commander : {0} × {1} ({2}).", `${p.name}${p.variants.length > 1 ? ` (${v.title})` : ""}`, qty, lineIn(v.price, qty, cur)))}><Icon name="message" size={18} /> {t("Commander sur WhatsApp")}</a>}
+        {direct && <button className="sf-btn primary lg block" disabled={out} onClick={buyNow}>{buyLabel} <Icon name="arrowRight" size={16} /></button>}
+        {whatsapp && !out && <button className="sf-btn outline lg block" onClick={askWa}><Icon name="whatsapp" size={18} /> {t("Commander sur WhatsApp")}</button>}
         {shipNote && <p className="sf-ship">{shipNote}</p>}
       </div>
       <div className="sf-sticky" hidden={!stuck || out}>
@@ -104,8 +107,17 @@ export function BuyBox({ p, cart = true, direct = true, whatsapp = "", shipNote 
           <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
           <div className="sf-price" style={{ fontWeight: 700 }}>{money(v.price)}</div>
         </div>
-        {direct ? <button className="sf-btn gold" onClick={buyNow}>{t("Acheter maintenant")}</button> : <button className="sf-btn gold" onClick={addIt}>{t("Ajouter au panier")}</button>}
+        {direct ? <button className="sf-btn gold" onClick={buyNow}>{buyLabel}</button> : cart ? <button className="sf-btn gold" onClick={addIt}>{t("Ajouter au panier")}</button> : <button className="sf-btn gold" onClick={askWa}>{t("Commander")}</button>}
       </div>
+      {ask && (
+        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="sf-pop sf-quick" aria-label={t("Votre commande")} onClose={() => setAsk(null)}>
+          <div>
+            <button type="button" className="sf-iconbtn" aria-label={t("Fermer")} onClick={() => setAsk(null)}><Icon name="x" size={20} /></button>
+            <h2 className="sf-h">{t("Votre commande")}</h2>
+            <CheckoutForm cities={cities} storeSlug={storeSlug} countries={[]} form={QUICK_CHECKOUT} direct={{ sku, qty }} quick={ask} />
+          </div>
+        </dialog>
+      )}
     </>
   );
 }

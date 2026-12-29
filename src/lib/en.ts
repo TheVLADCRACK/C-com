@@ -27,7 +27,6 @@ export const EN: Dict = {
   "Bientôt de retour": "Back soon",
   "Bienvenue": "Welcome",
   "Blog": "Blog",
-  "Bonjour, je souhaite commander : {0} × {1} ({2}).": "Hello, I would like to order: {0} × {1} ({2}).",
   "Bonjour, je viens de passer la commande {0}.": "Hello, I have just placed order {0}.",
   "Bordereau": "Order slip",
   "Bordereau de commande": "Order slip",
@@ -333,6 +332,10 @@ export const EN: Dict = {
   "En livraison": "Out for delivery",
   "Rien à payer": "Nothing to pay",
   "À régler à la livraison": "Pay on delivery",
+  "Votre commande": "Your order",
+  "Lieu de livraison": "Delivery place",
+  "Quartier, rue, point de repère": "Neighbourhood, street, landmark",
+  "Envoyer ma commande sur WhatsApp": "Send my order on WhatsApp",
   // Garanties proposées d'origine sur les fiches produit.
   "Livré en {delai}": "Delivered in {delai}",
   "Échange sous 7 jours": "7-day exchange",

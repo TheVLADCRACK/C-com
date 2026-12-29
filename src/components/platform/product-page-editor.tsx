@@ -36,21 +36,23 @@ export function ProductPageEditor({ storeSlug, initial }: { storeSlug: string; i
     <div>
       <div className="nx-grid" style={{ maxWidth: 640 }}>
         <section className="nx-panel">
-          <header><span className="nx-label">Boutons d'achat</span></header>
+          <header><span className="nx-label">Boutons de commande</span></header>
           <div className="nx-card nx-grid">
             <label className="nx-check"><input type="checkbox" checked={p.addToCart} onChange={(e) => setP({ ...p, addToCart: e.target.checked })} /> Bouton « Ajouter au panier »</label>
             <label className="nx-check"><input type="checkbox" checked={p.buyNow} onChange={(e) => setP({ ...p, buyNow: e.target.checked })} /> Bouton « Acheter maintenant »</label>
+            <label className="nx-check sub"><input type="checkbox" checked={p.buyNow && p.quick} disabled={!p.buyNow} onChange={(e) => setP({ ...p, quick: e.target.checked, addToCart: !e.target.checked })} /> Commande rapide, sans panier</label>
+            <small>Le bouton devient « Commander » et ouvre un formulaire court sur la fiche : prénom, nom, téléphone, ville, lieu de livraison. Paiement à la livraison.</small>
             <label className="nx-check"><input type="checkbox" checked={p.whatsapp} onChange={(e) => setP({ ...p, whatsapp: e.target.checked })} /> Bouton « Commander sur WhatsApp »</label>
-            <small className="muted">Le bouton WhatsApp demande un numéro WhatsApp dans les paramètres.</small>
+            <small>Le client remplit sa commande, elle est enregistrée ici, puis WhatsApp s'ouvre avec le message prêt. Il faut un numéro WhatsApp dans les paramètres.</small>
           </div>
         </section>
         <section className="nx-panel">
           <header><span className="nx-label">Garanties</span>{p.assure.length < 6 && <button type="button" className="nx-btn sm" onClick={() => setP({ ...p, assure: [...p.assure, { icon: "shield", text: "" }] })}><Icon name="plus" size={14} /> Ajouter</button>}</header>
           <div className="nx-card nx-grid">
             <label className="nx-check"><input type="checkbox" checked={p.sections.some((x) => x.key === "assure" && x.enabled)} onChange={(e) => setP({ ...p, sections: p.sections.map((x) => (x.key === "assure" ? { ...x, enabled: e.target.checked } : x)) })} /> Afficher les garanties sous les boutons</label>
-            <small className="muted"><code>{"{delai}"}</code> affiche le délai de livraison le plus court de vos villes. N'annoncez que ce que vous tenez réellement.</small>
+            <small><code>{"{delai}"}</code> affiche le délai de livraison le plus court de vos villes. N'annoncez que ce que vous tenez réellement.</small>
             {p.assure.map((a, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 6, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid var(--nx-line)" }}>
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 8, alignItems: "center", paddingBottom: 16, borderBottom: "1px solid var(--nx-line)" }}>
                 <input className="nx-input" style={{ gridColumn: "1 / -1" }} value={a.text} maxLength={80} aria-label="Texte de la garantie" onChange={(e) => setP({ ...p, assure: p.assure.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
                 <select className="nx-select" value={a.icon} aria-label="Icône" onChange={(e) => setP({ ...p, assure: p.assure.map((x, j) => (j === i ? { ...x, icon: e.target.value as typeof a.icon } : x)) })}>{ICONS.map((ic) => <option key={ic} value={ic}>Icône : {ICON_FR[ic]}</option>)}</select>
                 <Arrows i={i} n={p.assure.length} onMove={(d) => setP({ ...p, assure: move(p.assure, i, d) })} />

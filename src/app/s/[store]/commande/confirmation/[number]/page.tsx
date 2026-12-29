@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadFront, titled } from "@/components/store/ctx";
-import { SlipDownload } from "@/components/store/slip";
+import { SlipDownload, WhatsAppOrder } from "@/components/store/slip";
 import { TemplatePage } from "@/components/store/site";
 import { Icon } from "@/components/ui/icons";
 
@@ -29,7 +29,7 @@ export default async function Confirmation({ params, searchParams }: { params: P
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
             <SlipDownload storeSlug={store.slug} number={number} token={token} />
             <Link href={`${base}/suivi-commande`} className="sf-btn primary">{t("Suivre ma commande")}</Link>
-            {wa && <a className="sf-btn outline" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="message" size={16} /> {t("Écrire sur WhatsApp")}</a>}
+            {wa && <WhatsAppOrder number={number} fallback={wa} />}
             <Link href={`${base}/shop`} className="sf-btn outline">{t("Continuer mes achats")}</Link>
           </div>
         </div>

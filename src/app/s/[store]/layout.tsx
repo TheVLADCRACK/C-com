@@ -26,17 +26,17 @@ export async function generateMetadata({ params }: FrontParams): Promise<Metadat
 }
 
 export default async function StoreLayout({ params, children }: FrontParams & { children: React.ReactNode }) {
-  const { store, base, data, promos, popups, now, lang, dict, t, cur, country, countries, hasCode } = await loadFront(params), [pages, pay] = await Promise.all([frontPageLinks(store.id), frontCountries()]);
+  const { store, buy, base, data, promos, popups, now, lang, dict, t, cur, country, countries, hasCode } = await loadFront(params), [pages, pay] = await Promise.all([frontPageLinks(store.id), frontCountries()]);
   const catalog: CatalogItem[] = data.products.flatMap((p) =>
     p.variants.map((v) => ({ sku: v.sku, productSlug: p.slug, productName: p.name, variantTitle: v.title, category: p.categoryPath, companion: p.companion, price: v.price, available: v.available, image: p.images[0]?.src ?? null })),
   );
   return (
     <div className="sf" lang={lang} style={themeVars(store.theme) as React.CSSProperties} data-header={store.theme.shop?.header ?? "flottant"} data-look={store.theme.shop?.look} data-heading={store.theme.headingFont} data-dark={isDark(store.theme.colors.bg) || undefined}>
-      <StoreProvider base={base} storeSlug={store.slug} catalog={catalog} promos={promos} visitor={{ lang, dict, cur, country, countries, english: store.settings.english, hasCode }} shop={store.theme.shop}>
+      <StoreProvider base={base} storeSlug={store.slug} catalog={catalog} promos={promos} visitor={{ lang, dict, cur, country, countries, english: store.settings.english, hasCode, buy }} shop={store.theme.shop}>
         <PromoLayer promos={promos} popups={popups} at={now} />
         <StoreHeader name={store.name} logo={store.logo} />
         <main>{children}</main>
-        <StoreFooter store={store} base={base} pages={pages.map((p) => ({ ...p, title: t(p.title) }))} online={pay.length > 0} t={t} />
+        <StoreFooter store={store} base={base} pages={pages.map((p) => ({ ...p, title: t(p.title) }))} online={pay.length > 0} cart={buy.cart} t={t} />
         <CartDrawer />
         <Tracking ids={store.tracking} />
         <SourceCapture storeSlug={store.slug} />

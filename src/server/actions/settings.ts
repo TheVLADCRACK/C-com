@@ -314,19 +314,20 @@ export async function deleteCategory(storeSlug: string, path: string): Promise<v
 const PageKey = z.enum(["assure", "benefits", "blocks", "howto", "reviews", "faq", "related"]);
 const ProductPageIn = z.object({
   sections: z.array(z.object({ key: PageKey, enabled: z.boolean() }).strict()).length(7).refine((a) => new Set(a.map((s) => s.key)).size === 7),
-  addToCart: z.boolean(), buyNow: z.boolean(), whatsapp: z.boolean(),
+  addToCart: z.boolean(), buyNow: z.boolean(), quick: z.boolean(), whatsapp: z.boolean(),
   assure: z.array(z.object({ icon: z.enum(["cash", "truck", "phone", "refresh", "shield", "gift", "star", "clock"]), text: text(80).min(1) }).strict()).max(6),
-}).strict().refine((p) => p.addToCart || p.buyNow, "Gardez au moins un bouton d'achat.");
+}).strict().refine((p) => p.addToCart || p.buyNow || p.whatsapp, "Gardez au moins un bouton d'achat.");
 
 /** Modèle commun à toutes les pages produit de la boutique. */
 export async function saveProductPage(storeSlug: string, input: z.input<typeof ProductPageIn>): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "settings.update");
   const d = ProductPageIn.safeParse(input);
-  if (!d.success) return fail(d.error.issues[0]?.message.startsWith("Gardez") ? "Gardez au moins un bouton d'achat (panier ou achat direct)." : "Vérifiez les sections et les garanties (texte obligatoire).");
+  if (!d.success) return fail(d.error.issues[0]?.message.startsWith("Gardez") ? "Gardez au moins un bouton d'achat." : "Vérifiez les sections et les garanties (texte obligatoire).");
+  if (!d.data.addToCart && !d.data.buyNow && !store.contact.whatsapp) return fail("Ajoutez d'abord votre numéro WhatsApp dans les paramètres : ce serait le seul bouton d'achat.");
   await q("UPDATE ecom.stores SET settings = settings || jsonb_build_object('productPage', $2::jsonb) WHERE id = $1", [store.id, JSON.stringify(d.data)]);
   await audit(staff, store.id, "Modèle de page produit modifié", store.slug);
   refresh(store.slug);
-  return { ok: true, message: "Page produit enregistrée." };
+  return { ok: true, message: "Boutons et garanties enregistrés." };
 }
 
 const line = text(300).min(1);

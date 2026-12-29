@@ -8,6 +8,23 @@ import { useStore } from "./cart";
 import { track } from "./tracking";
 
 export const slipKey = (number: string) => `slip:${number}`;
+export const waKey = (number: string) => `wa:${number}`;
+
+/** Envoie la commande sur WhatsApp, avec ce que le client vient de saisir. S'ouvre une seule fois sans clic, quand il a commandé par WhatsApp. */
+export function WhatsAppOrder({ number, fallback }: { number: string; fallback: string }) {
+  const { t } = useStore(), [href, setHref] = useState("");
+  useEffect(() => {
+    try {
+      const w = JSON.parse(sessionStorage.getItem(waKey(number)) ?? "null") as { open: boolean; href: string } | null;
+      if (!w) return;
+      setHref(w.href);
+      if (!w.open) return;
+      sessionStorage.setItem(waKey(number), JSON.stringify({ ...w, open: false }));
+      window.location.assign(w.href);
+    } catch { /* stockage indisponible : le lien simple reste */ }
+  }, [number]);
+  return <a className="sf-btn outline" href={href || fallback} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} /> {t(href ? "Envoyer ma commande sur WhatsApp" : "Écrire sur WhatsApp")}</a>;
+}
 type Stored = Slip & { online?: boolean };
 
 function download(s: Slip, t: T, lang: string) {

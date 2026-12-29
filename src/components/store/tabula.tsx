@@ -10,6 +10,7 @@ import type { Product, Section } from "@/lib/types";
 import { ContactForm } from "./contact-form";
 import { Countdown, PromoCode } from "./promo";
 import { Marquee } from "./marquee";
+import { ReviewCard } from "./review-card";
 import type { SectionData } from "./sections";
 import { SubscribeForm } from "./subscribe-form";
 import { TbPosts, TbProduct, TbProducts, TbTabs } from "./tabula-parts";
@@ -100,7 +101,7 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
       const o = n.o ?? {}, x = o.feed === "promo" ? promoOf(n, data) : undefined;
       const own = (edit: boolean) => (n.k ?? []).filter((c) => !c.off).map((c) => <El key={n.k!.indexOf(c)} n={c} path={`${path ? `${path}.` : ""}${n.k!.indexOf(c)}`} base={base} data={data} edit={edit} />);
       const items = o.feed === "products" ? data.products.filter((y) => y.images[0]).slice(0, 12).map((y) => <Link key={y.slug} href={`${base}/produits/${y.slug}`} className="pic"><img src={y.images[0]!.src} srcSet={y.images[0]!.srcSet} sizes="220px" alt="" loading="lazy" /><span>{y.name}</span></Link>)
-        : o.feed === "reviews" ? reviewsOf({ ...n, o: { ...o, count: 12 } }, data).map((r) => <figure key={r.id} className="tb-card"><span className="stars" role="img" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}</span><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.city && ` · ${r.city}`}</figcaption></figure>)
+        : o.feed === "reviews" ? reviewsOf({ ...n, o: { ...o, count: 12 } }, data).map((r) => <ReviewCard key={r.id} r={r} t={t} className="tb-card" />)
         : x ? [<b key="n">{x.title || x.name}</b>, <span key="r">{promoLabel(x, t, money)}</span>, ...(x.code ? [<span key="c">{t("Code")} {x.code}</span>] : []), ...(x.endsAt ? [<span key="d">{t("Jusqu'au {0}", dateFr(x.endsAt, data.dict ? "en" : "fr"))}</span>] : [])]
         : own(edit);
       if (!items.length) return edit ? <p {...p} className="tb-text">Rien à faire défiler pour l'instant.</p> : null;
@@ -123,13 +124,7 @@ function El({ n, path, inLink = false, ...ctx }: { n: TNode; path: string; inLin
       if (!list.length) return edit ? <p {...p} className="tb-text">Aucun avis publié pour l'instant : cette section est masquée sur la boutique.</p> : null;
       return (
         <div {...p} className={`tb-list ${n.c ?? ""}`} style={cols((n.o?.cols ?? [3, 2, 1]).map((c) => Math.min(c, list.length)))}>
-          {list.map((r) => <article key={r.id} className="tb-card tb-review">
-            {r.avatar && <img className="face" src={r.avatar} alt="" width={44} height={44} loading="lazy" />}
-            {r.photo && <img src={r.photo} alt={t("Photo envoyée par {0}", r.name)} loading="lazy" />}
-            <div className="stars" role="img" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
-            <p>{r.text}</p>
-            <footer>{r.name}{r.city && ` · ${r.city}`}{r.source === "Achat vérifié" && <em>{t("Achat vérifié")}</em>}<small>{data.products.find((x) => x.slug === r.productSlug)?.name}</small></footer>
-          </article>)}
+          {list.map((r) => <ReviewCard key={r.id} r={r} t={t} className="tb-card" product={data.products.find((x) => x.slug === r.productSlug)?.name} />)}
         </div>
       );
     }

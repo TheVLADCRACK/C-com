@@ -35,8 +35,11 @@ type Ctx = {
   lang: Lang; t: T; cur: Cur; money: (fcfa: number) => string; country: string; countries: string[]; english: boolean;
   /** Un code promo est en cours : le lien « J'ai un code promo » s'affiche. */
   hasCode: boolean;
+  buy: Buttons;
 };
-export type Visitor = { lang: Lang; dict: Dict | null; cur: Cur; country: string; countries: string[]; english: boolean; hasCode: boolean };
+/** Boutons de commande de la boutique ; `whatsapp` : numéro, vide si le bouton est coupé. */
+export type Buttons = { cart: boolean; direct: boolean; quick: boolean; whatsapp: string };
+export type Visitor = { lang: Lang; dict: Dict | null; cur: Cur; country: string; countries: string[]; english: boolean; hasCode: boolean; buy: Buttons };
 
 /** Habillage de la boutique. */
 export const ShopStyleCtx = createContext<ShopStyle>({});
@@ -73,7 +76,7 @@ export function StoreProvider({ base, storeSlug, catalog, promos, visitor, shop:
     if (shop.drawer !== false) setOpen(true);
   };
   const value: Ctx = {
-    lang, t, cur: money, money: write, country: visitor.country, countries: visitor.countries, english: visitor.english, hasCode: visitor.hasCode, base, storeSlug, lines, promos, typed, setTyped,
+    lang, t, cur: money, money: write, country: visitor.country, countries: visitor.countries, english: visitor.english, hasCode: visitor.hasCode, buy: visitor.buy, base, storeSlug, lines, promos, typed, setTyped,
     count: lines.reduce((n, l) => n + l.qty, 0),
     subtotal: lines.reduce((n, l) => n + l.qty * l.price, 0),
     add: (sku, qty = 1) => addAll([{ sku, qty }]), addAll,

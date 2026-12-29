@@ -8,7 +8,7 @@ import { Marquee } from "./marquee";
 import { ShopStyleCtx, useStore } from "./cart";
 
 export function StoreHeader({ name, logo }: { name: string; logo: string }) {
-  const { base, count, t } = useStore();
+  const { base, count, t, buy } = useStore();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const { menu, announce, announceHref, announceMove } = useContext(ShopStyleCtx);
@@ -28,10 +28,10 @@ export function StoreHeader({ name, logo }: { name: string; logo: string }) {
           <div className="tools">
             <VisitorChoice className="desk" />
             <Link href={`${base}/recherche`} className="sf-iconbtn" aria-label={t("Rechercher")}><Icon name="search" size={19} /></Link>
-            <Link href={`${base}/panier`} className="sf-iconbtn" aria-label={t("Panier : {0}", count)}>
+            {buy.cart && <Link href={`${base}/panier`} className="sf-iconbtn" aria-label={t("Panier : {0}", count)}>
               <Icon name="cart" size={19} />
               {count > 0 && <span className="sf-badge">{count}</span>}
-            </Link>
+            </Link>}
             <Link href={`${base}/suivi-commande`} className="sf-iconbtn track" aria-label={t("Suivre ma commande")}><Icon name="truck" size={19} /></Link>
             <button className="sf-iconbtn sf-menu" aria-label={t("Menu")} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? "x" : "menu"} size={20} /></button>
           </div>

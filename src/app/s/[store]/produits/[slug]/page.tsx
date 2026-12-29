@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReviewCard } from "@/components/store/review-card";
 import { BuyBox, Gallery } from "@/components/store/buy-box";
 import { Carousel } from "@/components/store/carousel";
 import { loadFront } from "@/components/store/ctx";
@@ -112,14 +113,7 @@ export default async function ProductPage({ params, searchParams }: P) {
           <section className="sf-block">
             <h2>{t("Avis clients")}</h2>
             <div className="sf-reviews">
-              {reviews.slice(0, 6).map((r) => (
-                <article key={r.id} className="sf-review sf-glass">
-                  {r.photo && <img src={r.photo} alt={t("Photo envoyée par {0}", r.name)} loading="lazy" />}
-                  <div className="stars" aria-label={t("{0} sur 5", r.rating)}>{"★".repeat(r.rating)}<span>{"★".repeat(5 - r.rating)}</span></div>
-                  <p>{r.text}</p>
-                  <footer>{r.avatar && <img src={r.avatar} alt="" width={36} height={36} loading="lazy" />}<span>{r.name}{r.city ? ` · ${r.city}` : ""}{r.source === "Achat vérifié" && <em><Icon name="check" size={12} /> {t("Achat vérifié")}</em>}</span></footer>
-                </article>
-              ))}
+              {reviews.slice(0, 6).map((r) => <ReviewCard key={r.id} r={r} t={t} className="sf-glass" />)}
             </div>
           </section>
         ) : null;
@@ -143,7 +137,7 @@ export default async function ProductPage({ params, searchParams }: P) {
           <h1>{title}</h1>
           {subtitle && <p className="sub">{subtitle}</p>}
           {p.short && <p className="sf-muted">{p.short}</p>}
-          <BuyBox p={p} cart={tpl.addToCart} direct={tpl.buyNow} whatsapp={tpl.whatsapp ? store.contact.whatsapp : ""} shipNote={shipNote(cities, t, money)} />
+          <BuyBox p={p} cities={cities} shipNote={shipNote(cities, t, money)} />
           {tpl.sections.some((x) => x.key === "assure" && x.enabled) && tpl.assure.length > 0 && (
             <div className="sf-assure sf-glass">
               {tpl.assure.map((a) => <div key={a.text}><Icon name={a.icon} size={18} /> {a.text.replace("{delai}", delai)}</div>)}

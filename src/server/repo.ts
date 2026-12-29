@@ -42,7 +42,7 @@ export const DEFAULT_WA: WaTemplates = {
 /** {delai} dans une garantie = délai de livraison le plus court des villes desservies. */
 export const DEFAULT_PRODUCT_PAGE: ProductPage = {
   sections: (["assure", "benefits", "blocks", "howto", "reviews", "faq", "related"] as const).map((key) => ({ key, enabled: true })),
-  addToCart: true, buyNow: true, whatsapp: true,
+  addToCart: true, buyNow: true, quick: false, whatsapp: true,
   assure: [{ icon: "cash", text: "Paiement à la livraison" }, { icon: "truck", text: "Livré en {delai}" }, { icon: "phone", text: "Appel de confirmation" }, { icon: "refresh", text: "Échange sous 7 jours" }],
 };
 /** Modèle enregistré complété : une section ajoutée plus tard apparaît à la fin, activée. */

@@ -148,12 +148,12 @@ export function ProductEditor({ storeSlug, host, base, product, categories, stoc
                   </tbody>
                 </table>
               </div>
-              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: 12, fontSize: 14 }}>
-                <input type="checkbox" checked={soldOut} onChange={(e) => setSoldOut(e.target.checked)} style={{ marginTop: 3 }} />
+              <label className="nx-check" style={{ margin: "16px 20px" }}>
+                <input type="checkbox" checked={soldOut} onChange={(e) => setSoldOut(e.target.checked)} />
                 <span><strong>Marquer « Épuisé » quand le stock est à zéro</strong><br />
                   <small className="muted">{soldOut ? "Le produit ne se commande plus sans stock." : "Désactivé : le produit reste commandable même sans stock (précommande, réassort en route)."}</small></span>
               </label>
-              <p className="nx-alert" style={{ margin: 12 }}>Le stock vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-accent)" }}>achats</Link> : il baisse à chaque commande et à chaque perte. Le prix barré n'est affiché que s'il est réellement pratiqué.</p>
+              <p className="nx-alert" style={{ margin: "0 20px 20px" }}>Le stock vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-accent)" }}>achats</Link> : il baisse à chaque commande et à chaque perte. Le prix barré n'est affiché que s'il est réellement pratiqué.</p>
             </div>
           </section>
         </div>

@@ -13,6 +13,14 @@ Sobre et chaud, dans l'esprit d'Apple, de Shopify et de nerix.site. Ni bleu éle
 - **Icônes** : Lucide. Ajouter un nom dans `scripts/lucide.mjs`, puis le relancer ; rien n'est chargé depuis l'extérieur.
 - **Logo** : `public/logo.svg`, un « C » plié, d'une seule encre, qui s'inverse en sombre. Icônes d'application dans `public/icons/`.
 
+### Formulaires (outil et boutiques)
+
+- Une seule hauteur pour champs, listes, dates, fichiers et boutons : `--nx-control` (40 px, 46 px à la connexion) dans l'outil, `--control` (48 px) dans les boutiques. Ne jamais fixer une hauteur ailleurs.
+- Même marge intérieure partout ; flèche des listes : `--nx-chevron`, `--chevron`.
+- Cases et choix : 18 px (20 px en boutique), calés sur le bord gauche des champs et sur la première ligne du texte. L'aide d'une case (`.nx-check + small`) s'aligne sous son texte ; option dépendante : `.nx-check.sub`.
+- Deux colonnes : alignées en haut (`.nx-form-grid`, `.sf-two`).
+- Pages d'accès : formulaire au centre exact de la page, logo au-dessus sur le même axe.
+
 ## Boutiques
 
 Chaque boutique a son style : 14 palettes sourdes ou couleurs libres, ambiance claire, contrastée ou sombre, titres modernes ou classiques, angles droits, doux ou ronds. Le tout se règle dans l'éditeur, onglet Style (`src/lib/tabula.ts`).

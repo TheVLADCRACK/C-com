@@ -15,7 +15,7 @@ import { ActionForm } from "@/components/platform/action-form";
 import { saveOrderNote } from "@/server/actions/manage";
 import { phoneKey } from "@/lib/crm";
 import { PAY_LABEL } from "@/lib/payment";
-import { lineList, waLink, waText } from "@/lib/wa";
+import { lineList, orderText, waLink, waText } from "@/lib/wa";
 import { dateTimeFr, displayPhone, feeText, xaf } from "@/lib/format";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
@@ -49,7 +49,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
           <p>Passée le {dateTimeFr(o.placedAt)} · {PAY_LABEL[o.paymentMethod]}{o.archived ? " · archivée (hors statistiques)" : ""}</p>
         </div>
         <div className="actions">
-          <OrderMenu storeSlug={store.slug} base={base} number={o.number} archived={!!o.archived} editable={!o.archived && ["pending", "confirmed", "processing", "packed"].includes(o.status)} />
+          <OrderMenu storeSlug={store.slug} base={base} number={o.number} text={orderText(o)} label archived={!!o.archived} editable={!o.archived && ["pending", "confirmed", "processing", "packed"].includes(o.status)} />
           <a className="nx-btn" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="message" size={16} /> WhatsApp</a>
           <a className="nx-btn" href={`tel:${o.customer.phone}`}><Icon name="phone" size={16} /> Appeler</a>
         </div>

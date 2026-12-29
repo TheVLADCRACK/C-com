@@ -43,12 +43,20 @@ Elles s'arrêtent au survol et au clavier, et restent immobiles si le visiteur a
 
 ## Avis
 
-Le client dépose un avis depuis le suivi d'une commande **livrée**, un par produit. Sur une commande livrée, « Demander un avis » ouvre WhatsApp avec le lien personnel du client : étoiles, commentaire, photos facultatives. L'avis paraît aussitôt avec la mention « Achat vérifié » ; il peut être masqué dans Avis clients. Les sections « Vrais avis » n'affichent que des avis publiés et disparaissent s'il n'y en a pas.
+Le client dépose un avis depuis le suivi d'une commande **livrée**, un par produit. Sur une commande livrée, « Demander un avis » ouvre WhatsApp avec le lien personnel du client : étoiles, commentaire, photos facultatives. L'avis paraît aussitôt avec la mention « Achat vérifié » ; il peut être masqué dans Avis clients. La carte montre la photo du client ou une silhouette grise, son nom, le texte, puis l'image s'il y en a une. Le badge vérifié n'apparaît que sur un achat vérifié : un avis saisi par l'équipe ne l'a jamais (`src/components/store/review-card.tsx`). Les sections « Vrais avis » n'affichent que des avis publiés et disparaissent s'il n'y en a pas.
+
+## Boutons de commande
+
+Site › Boutons de commande, pour toute la boutique. Par défaut : panier, « Acheter maintenant » et WhatsApp.
+
+- **Commande rapide** : « Commander » ouvre un formulaire court sur la fiche (prénom, nom, téléphone, ville, lieu de livraison), sans panier, payé à la livraison.
+- **Commander sur WhatsApp** : la commande est d'abord enregistrée dans C-com, puis WhatsApp s'ouvre vers le numéro de la boutique avec le message rempli. Il faut un numéro WhatsApp dans Paramètres.
+- Au moins un bouton reste actif. Sans panier, l'icône du panier et les boutons d'ajout disparaissent.
+- **Copier une commande** : bouton dans la liste et sur la fiche d'une commande, même texte que WhatsApp (`orderText`, `src/lib/wa.ts`) ; « Envoyer sur WhatsApp » laisse choisir le destinataire.
 
 ## Relances et alertes
 
 - **Retour en stock** : sur un article épuisé, le client laisse son numéro. Dès que l'article revient, l'équipe reçoit une alerte ; Relances ouvre le message WhatsApp prêt à envoyer. Rien ne part tout seul.
-- **Commander sur WhatsApp** : bouton de la fiche produit, à activer dans la mise en page des fiches. Une conversation n'est pas une commande : il faut la saisir dans l'outil.
 - **Notifications** : cloche › « Activer sur cet appareil », sur chaque téléphone ou ordinateur. Sur iPhone, ajouter d'abord C-com à l'écran d'accueil. Changer `TOKEN_SECRET` oblige à réactiver chaque appareil.
 
 ## Pays, monnaies et anglais

@@ -52,7 +52,7 @@ export default async function Campaigns({ params, searchParams }: StoreParams & 
                   return (
                   <tr key={c.id}>
                     <td><strong>{c.platform}</strong><br /><small className="muted">{c.name || "—"}{c.products ? ` · ${c.products}` : ""}</small></td>
-                    <td className="muted">{dateFr(c.start)}{c.end ? ` → ${dateFr(c.end)}` : " → en cours"}</td>
+                    <td className="muted">{dateFr(c.start)}<br />→ {c.end ? dateFr(c.end) : "en cours"}</td>
                     <td className="right mono">{fcfa(spendXaf(c))}{c.currency === "EUR" && <><br /><small className="muted">{c.spend} €</small></>}</td>
                     <td className="right mono">{v.visitors || "—"}{v.visitors > 0 && <><br /><small className="muted">{v.byCode ? "lien suivi" : "période"}</small></>}</td>
                     <td className="right mono">{res.orders || "—"}{res.mode !== "manual" && res.orders > 0 && <><br /><small className="muted">{res.mode === "code" ? "lien suivi" : "période"}</small></>}</td>

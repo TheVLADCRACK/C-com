@@ -30,8 +30,8 @@ export function CheckoutEditor({ storeSlug, initial }: { storeSlug: string; init
             {ALWAYS.map((l) => <tr key={l}><td><strong>{l}</strong></td><td colSpan={2} className="muted">Toujours : indispensable pour livrer</td></tr>)}
             {FIELDS.map((f) => { const m = c.fields[f.key]; return (
               <tr key={f.key}><td style={{ whiteSpace: "normal" }}><strong>{f.label}</strong><br /><small className="muted">{f.detail}</small></td>
-                <td><input type="checkbox" className="nx-tick" aria-label={`Afficher ${f.label}`} checked={m !== "off"} onChange={(e) => set({ fields: { ...c.fields, [f.key]: e.target.checked ? "on" : "off" } })} /></td>
-                <td>{f.key === "whatsapp" ? <span className="muted">Facultatif</span> : <input type="checkbox" className="nx-tick" aria-label={`Rendre ${f.label} obligatoire`} checked={m === "required"} onChange={(e) => set({ fields: { ...c.fields, [f.key]: e.target.checked ? "required" : "on" } })} />}</td></tr>
+                <td><input type="checkbox" aria-label={`Afficher ${f.label}`} checked={m !== "off"} onChange={(e) => set({ fields: { ...c.fields, [f.key]: e.target.checked ? "on" : "off" } })} /></td>
+                <td>{f.key === "whatsapp" ? <span className="muted">Facultatif</span> : <input type="checkbox" aria-label={`Rendre ${f.label} obligatoire`} checked={m === "required"} onChange={(e) => set({ fields: { ...c.fields, [f.key]: e.target.checked ? "required" : "on" } })} />}</td></tr>
             ); })}
           </tbody>
         </table></div></div>

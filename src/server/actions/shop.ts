@@ -5,7 +5,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { one, q, tx } from "@/lib/db";
-import { extraOf, missing } from "@/lib/checkout";
+import { extraOf, missing, QUICK_CHECKOUT } from "@/lib/checkout";
 import { type Cur, isFcfa, moneyIn, mobileOf } from "@/lib/countries";
 import { checkSignedValue, clientIpHash, randomToken, rateLimit, safeEqual, sha256 } from "@/lib/security";
 import { storeUrl } from "@/lib/site";
@@ -37,6 +37,8 @@ const OrderIn = z.object({
   extra: z.record(z.string().max(20), z.string().trim().max(200)),
   /** Code promo saisi, et total affiché au client : s'il ne correspond plus, on le lui redemande au lieu de facturer autre chose. */
   promo: z.string().trim().max(30), seen: z.number().int().min(0), rate: z.number().positive(),
+  /** Formulaire court : un seul article, paiement à la livraison. */
+  quick: z.boolean(),
   payment: z.enum(["cod", "mobile_money", "card"]), payCountry: z.string().regex(/^[A-Z]{2}$/),
   source: z.object({ channel: z.string().regex(/^[\w.-]{1,60}$/), campaign: z.string().regex(/^[\w.-]{0,60}$/) }).strict().nullable(),
 }).strict();
@@ -56,7 +58,8 @@ export async function placeOrder(slug: string, input: z.input<typeof OrderIn>): 
   if (!store || store.status !== "active") return { ok: false, error: t("Boutique indisponible.") };
   const d = OrderIn.safeParse(input);
   if (!d.success) return { ok: false, error: t("Vérifiez les informations de la commande.") };
-  const v = d.data, form = store.settings.checkout;
+  const v = d.data, page = store.settings.productPage, form = v.quick ? QUICK_CHECKOUT : store.settings.checkout;
+  if (v.quick && (!(page.quick || page.whatsapp) || v.lines.length > 1 || v.payment !== "cod")) return { ok: false, error: t("Vérifiez les informations de la commande.") };
   const [left] = missing(form, v);
   if (left) return { ok: false, error: t("Remplissez les champs obligatoires."), field: left };
   const city = await one<{ name: string; fee: number; country: string }>("SELECT name, fee, country FROM ecom.cities WHERE store_id = $1 AND id = $2 AND active", [store.id, v.cityId]);

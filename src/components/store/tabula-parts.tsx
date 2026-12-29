@@ -69,7 +69,7 @@ export function TbPosts({ posts, o, base }: { posts: PostLite[]; o: Options; bas
 
 /** Produit vedette : photos, prix, ajout au panier. */
 export function TbProduct({ p, className, reverse, at }: { p: Product; className: string; reverse?: boolean; at: Record<string, string | undefined> }) {
-  const { base, t, money } = useStore(), { addIt, soldOut } = useAdd(p), { min, compare } = offer(p), [i, setI] = useState(0), im = p.images[i];
+  const { base, t, money, buy } = useStore(), { addIt, soldOut } = useAdd(p), { min, compare } = offer(p), [i, setI] = useState(0), im = p.images[i];
   const href = `${base}/produits/${p.slug}`;
   return (
     <div className={className} data-reverse={reverse || undefined} {...at}>
@@ -82,7 +82,7 @@ export function TbProduct({ p, className, reverse, at }: { p: Product; className
         <p className="tb-text">{p.short}</p>
         <p className="sf-price">{money(min)}{compare && <s>{money(compare)}</s>}</p>
         <div className="acts">
-          <button type="button" className="tb-btn" disabled={soldOut} onClick={addIt}>{soldOut ? t("Épuisé") : t("Ajouter au panier")}</button>
+          {buy.cart || soldOut ? <button type="button" className="tb-btn" disabled={soldOut} onClick={addIt}>{soldOut ? t("Épuisé") : t("Ajouter au panier")}</button> : <Link href={href} className="tb-btn">{t("Commander")}</Link>}
           <Link href={href} className="more">{t("Tous les détails")}</Link>
         </div>
       </div>

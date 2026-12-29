@@ -40,7 +40,11 @@ const front = cache(async (slug: string) => {
     posts: posts.map(({ slug: s, title, excerpt, category, minutes, productSlugs }) => ({ slug: s, title: t(title), excerpt: t(excerpt), category: t(category), minutes, image: products.find((p) => p.slug === productSlugs[0])?.images[0] ?? null })),
     heroImage: store.heroImage, promos: deepT(promos, dict), reviews, now, dict, cur,
   };
+  // Boutons de commande choisis par la boutique. Il en reste toujours un, même si le numéro WhatsApp a été retiré.
+  const { addToCart, buyNow, quick, whatsapp } = store.settings.productPage, wa = whatsapp ? store.contact.whatsapp : "";
+  const buy = { cart: addToCart, direct: buyNow || (!addToCart && !wa), quick, whatsapp: wa };
   return {
+    buy,
     store: { ...store, tagline: t(store.tagline), theme: { ...store.theme, shop: deepT(store.theme.shop, dict) }, settings: { ...store.settings, productPage: deepT(store.settings.productPage, dict) } },
     base, data, posts: posts.map((p) => ({ ...p, title: t(p.title), excerpt: t(p.excerpt), category: t(p.category), bodyHtml: dict?.[p.bodyMd] ? renderMarkdown(dict[p.bodyMd]!) : p.bodyHtml })),
     cities: allCities.filter((c) => c.country === country), country, countries, promos: data.promos, popups: deepT(popups, dict), hasCode, now, lang, dict, t, cur, money: moneyIn(cur),

@@ -6,7 +6,7 @@ import type { Store } from "@/lib/types";
 const LEGAL = ["cgv", "confidentialite", "mentions-legales"], ABOUT = ["a-propos"];
 
 /** Pied de page du modèle Shop + couche de confiance (moyens de paiement, liens de politique). */
-export function StoreFooter({ store, base, pages, online, t }: { t: T; store: Store; base: string; pages: { slug: string; title: string }[]; online: boolean }) {
+export function StoreFooter({ store, base, pages, online, cart, t }: { t: T; /** Panier utilisé par la boutique. */ cart: boolean; store: Store; base: string; pages: { slug: string; title: string }[]; online: boolean }) {
   const col = (title: string, items: [string, string][]) => (
     <div>
       <h2>{title}</h2>
@@ -22,7 +22,7 @@ export function StoreFooter({ store, base, pages, online, t }: { t: T; store: St
         <div className="cols">
           {col(t("À propos"), [...about.map(link), ["Blog", "/blog"], ["Contact", "/contact"]])}
           {help.length > 0 && col(t("Aide"), help.map(link))}
-          {col(t("Commande"), [[t("Suivre ma commande"), "/suivi-commande"], ["Shop", "/shop"], [t("Panier"), "/panier"]])}
+          {col(t("Commande"), [[t("Suivre ma commande"), "/suivi-commande"], ["Shop", "/shop"], ...(cart ? [[t("Panier"), "/panier"] as [string, string]] : [])])}
           <div className="sf-social">
             {social.length > 0 && (
               <>
