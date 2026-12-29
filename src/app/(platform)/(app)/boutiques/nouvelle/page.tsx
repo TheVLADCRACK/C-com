@@ -1,64 +1,37 @@
-import { requireStaff } from "@/server/auth";
 import Link from "next/link";
 import { ActionForm } from "@/components/platform/action-form";
-import { createStore } from "@/server/actions/settings";
+import { SlugFields } from "@/components/platform/slug-fields";
 import { Icon } from "@/components/ui/icons";
+import { rootDomain } from "@/lib/site";
+import { THEMES } from "@/lib/themes";
+import { createStore } from "@/server/actions/site";
+import { requireArea } from "@/server/auth";
 
 export const metadata = { title: "Nouvelle boutique" };
 
-const THEMES = [
-  { key: "or", name: "Noir et or", colors: ["#0c0c0c", "#d6ad45", "#ffffff"] },
-  { key: "bleu", name: "Océan", colors: ["#0b1020", "#3b5bdb", "#ffffff"] },
-  { key: "vert", name: "Nature", colors: ["#0b1712", "#2f9e6a", "#ffffff"] },
-];
+const MODELS = [["complet", "Site complet", "L'accueil du thème, À propos, Livraison, Questions, Contact, Blog, page introuvable et pages légales à compléter."], ["essentiel", "L'essentiel", "Les 4 premières sections de l'accueil du thème."], ["vide", "Page blanche", "La charte du thème, sans section : vous composez tout dans l'éditeur."]] as const;
+const radio = (name: string, list: readonly (readonly [string, string, string?])[]) => list.map(([v, label, detail], i) => <label key={v}><input type="radio" name={name} value={v} defaultChecked={i === 0} /><span><b>{label}</b>{detail && <small>{detail}</small>}</span></label>);
 
 export default async function NewStore() {
-  await requireStaff();
+  await requireArea("console");
   return (
     <>
       <div className="nx-head">
         <Link href="/boutiques" className="nx-btn icon" aria-label="Retour"><Icon name="arrowLeft" size={16} /></Link>
-        <div><h1>Créer une boutique</h1><p>Trois informations suffisent ; tout se modifie ensuite dans l'éditeur.</p></div>
+        <div><h1>Créer une boutique</h1><p>Elle reste en brouillon, invisible au public, jusqu'à ce que vous la mettiez en ligne.</p></div>
       </div>
-      <div className="nx-grid form">
-        <section className="nx-panel">
-          <header><span className="nx-label">1. Identité</span></header>
-          <div className="nx-card">
-           <ActionForm action={createStore} submit="Créer la boutique">
-            <label className="nx-field"><span>Nom de la boutique</span><input className="nx-input" name="name" placeholder="Ex. Maison Plus" required maxLength={60} /></label>
-            <label className="nx-field">
-              <span>Adresse web</span>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <input className="nx-input mono" name="slug" placeholder="maisonplus" pattern="[a-z0-9-]{2,40}" style={{ maxWidth: 220 }} required />
-                <span className="mono" style={{ color: "var(--nx-muted)" }}>.ecom.nerix.site</span>
-              </div>
-            </label>
-            <div className="nx-field">
-              <span>2. Thème de départ</span>
-              <div className="nx-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-                {THEMES.map((t, i) => (
-                  <label key={t.key} className="nx-card" style={{ display: "grid", gap: 8, cursor: "pointer", padding: 12 }}>
-                    <span style={{ display: "flex", gap: 4 }}>{t.colors.map((c) => <i key={c} style={{ width: 22, height: 22, borderRadius: 6, background: c, border: "1px solid var(--nx-line)" }} />)}</span>
-                    <span className="nx-check"><input type="radio" name="theme" value={t.key} defaultChecked={i === 0} /> {t.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-           </ActionForm>
-          </div>
-        </section>
-        <section className="nx-panel">
-          <header><span className="nx-label">Ce qui est créé</span></header>
-          <div className="nx-card">
-            <ol className="nx-timeline">
-              <li><div>Une page d'accueil (bannière et grille de produits)<small>Modifiable dans l'éditeur</small></div></li>
-              <li><div>Une catégorie « Général »<small>Ajoutez vos produits, puis vos achats pour le stock</small></div></li>
-              <li><div>Le logo, les coordonnées et les réglages<small>Dans Paramètres, juste après la création</small></div></li>
-              <li><div>Une boutique en brouillon, invisible au public<small>Vous la mettez en ligne quand elle est prête</small></div></li>
-            </ol>
-          </div>
-        </section>
-      </div>
+      <section className="nx-panel" style={{ maxWidth: 760 }}>
+        <div className="nx-card" style={{ paddingTop: 24 }}>
+          <ActionForm action={createStore} submit="Créer la boutique" className="nx-grid roomy">
+            <SlugFields label="Nom de la boutique" name="name" before="" after={`.${rootDomain}`} max={40} glue="" />
+            <fieldset className="nx-rights"><legend>Point de départ</legend>{radio("model", MODELS)}</fieldset>
+            <fieldset className="nx-rights"><legend>Thème</legend>
+              <div className="nx-themes">{THEMES.map((t, i) => <label key={t.id}><input type="radio" name="theme" value={t.id} defaultChecked={i === 0} /><img src={`/tabula/thumbs/${t.home[0]}.webp`} alt="" loading="lazy" /><b>{t.label}</b><small>{t.detail}</small></label>)}</div>
+              <small>Couleurs, titres, en-tête et sections restent modifiables à tout moment dans l'éditeur.</small>
+            </fieldset>
+          </ActionForm>
+        </div>
+      </section>
     </>
   );
 }

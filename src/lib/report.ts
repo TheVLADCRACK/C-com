@@ -4,15 +4,14 @@ import { ansi, pdfFile, width } from "./slip-pdf";
 export type ReportRow = { label: string; delivered: number; revenue: number; cogs: number; delivery: number; ads: number; charges: number; losses: number; withdraw: number; tax: number; net: number };
 const COLS: [keyof ReportRow, string][] = [["label", "Période"], ["delivered", "Livrées"], ["revenue", "Chiffre d'affaires"], ["cogs", "Coût des produits"], ["delivery", "Livraison"], ["ads", "Publicité"], ["charges", "Charges"], ["losses", "Pertes"], ["withdraw", "Frais de retrait"], ["tax", "Impôts et taxes"], ["net", "Bénéfice net"]];
 
-/** CSV lisible par Excel en français : « ; » et virgule décimale ; les cellules sont protégées contre l'injection de formules. */
-export function reportCsv(rows: ReportRow[]): string {
-  const cell = (v: string | number) => {
-    const s = typeof v === "number" ? String(Math.round(v)) : v;
-    const safe = /^[=+\-@\t\r]/.test(s) && typeof v === "string" ? `'${s}` : s;
-    return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  return "\uFEFF" + [COLS.map(([, h]) => h), ...rows.map((r) => COLS.map(([k]) => r[k]))].map((l) => l.map(cell).join(";")).join("\r\n");
-}
+const cell = (v: string | number) => {
+  const s = typeof v === "number" ? String(Math.round(v)) : v;
+  const safe = typeof v === "string" && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+/** CSV lisible par Excel en français (« ; ») ; les cellules sont protégées contre l'injection de formules. */
+export const toCsv = (rows: (string | number)[][]) => "\uFEFF" + rows.map((l) => l.map(cell).join(";")).join("\r\n");
+export const reportCsv = (rows: ReportRow[]) => toCsv([COLS.map(([, h]) => h), ...rows.map((r) => COLS.map(([k]) => r[k]))]);
 
 const fmt = (n: number) => `${Math.round(n) < 0 ? "-" : ""}${Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")}`;
 

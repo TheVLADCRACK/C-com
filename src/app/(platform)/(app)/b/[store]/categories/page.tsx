@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SlugFields } from "@/components/platform/slug-fields";
 import { ActionForm } from "@/components/platform/action-form";
 import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
 import { Icon } from "@/components/ui/icons";
@@ -7,7 +8,7 @@ import { deleteCategory, moveCategory, saveCategory } from "@/server/actions/set
 export const metadata = { title: "Catégories" };
 
 export default async function Categories({ params, searchParams }: StoreParams & { searchParams: Promise<{ c?: string }> }) {
-  const { store, base, products, categories } = await loadStore(params);
+  const { store, base, products, categories } = await loadStore(params, "catalogue");
   const c = (await searchParams).c ?? "";
   const editing = categories.find((x) => x.path === c);
   const creating = c === "nouvelle" || !editing;
@@ -51,8 +52,7 @@ export default async function Categories({ params, searchParams }: StoreParams &
           <header><span className="nx-label">{creating ? "Nouvelle catégorie" : `Modifier : ${editing.name}`}</span></header>
           <div className="nx-card">
             <ActionForm key={editing?.path ?? "new"} action={saveCategory.bind(null, store.slug, creating ? "" : editing.path)} submit={creating ? "Créer" : "Enregistrer"}>
-              <label className="nx-field"><span>Nom</span><input className="nx-input" name="name" required defaultValue={editing?.name} /></label>
-              <label className="nx-field"><span>Adresse (minuscules et tirets)</span><input className="nx-input mono" name="slug" required pattern="[a-z0-9-]{2,60}" defaultValue={editing?.slug} /></label>
+              <SlugFields label="Nom" name="name" before="/categories/" after="" max={60} glue="-" value={editing} />
               <label className="nx-field"><span>Catégorie parente</span>
                 <select className="nx-select" name="parent" defaultValue={editing?.parentPath ?? ""}><option value="">Aucune (racine)</option>{parents.map((r) => <option key={r.path} value={r.path}>{r.path.replace(/\//g, " › ")}</option>)}</select>
               </label>

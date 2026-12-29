@@ -53,3 +53,8 @@ export const feeText = (fee: number) => (fee > 0 ? xaf(fee) : "Offerte");
 
 /** Mobile camerounais (WhatsApp possible) : 62, 65 à 69 puis 7 chiffres. Les fixes (2…) sont refusés pour une commande. */
 export const isCmMobile = (e164: string | null): e164 is string => !!e164 && /^\+2376[25-9]\d{7}$/.test(e164);
+
+/** Date ISO à l'heure de Douala (UTC+1 toute l'année) : les dix premiers caractères donnent le bon jour. */
+export const doualaIso = (d: Date | string) => new Date(new Date(d).getTime() + 3_600_000).toISOString().replace("Z", "+01:00");
+/** Jour courant à Douala, AAAA-MM-JJ. */
+export const todayDouala = (now = new Date()) => doualaIso(now).slice(0, 10);

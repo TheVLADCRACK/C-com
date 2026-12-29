@@ -2,10 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
-import { xaf } from "@/lib/format";
+import { todayDouala, xaf } from "@/lib/format";
+import { type Promo, promoAmount } from "@/lib/promo";
 import { type OrderInput, saveOrder } from "@/server/actions/manage";
 
-type Variant = { sku: string; label: string; price: number; available: number };
+type Variant = { sku: string; label: string; category: string; price: number; available: number };
+/** Remise de la commande modifiée : même règle que le serveur (keepPromo). */
+type Deal = { label: string; amount: number; promo?: Promo; paymentFee: number };
 type Line = { sku: string; qty: number; price?: number };
 
 const CHANNELS: [OrderInput["channel"], string][] = [["whatsapp", "WhatsApp"], ["appel", "Appel téléphonique"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["boutique", "En boutique"], ["autre", "Autre"]];
@@ -14,9 +17,10 @@ const CHANNELS: [OrderInput["channel"], string][] = [["whatsapp", "WhatsApp"], [
  * Saisie d'une commande reçue hors boutique, ou modification d'une commande en cours (articles, quantités, client, ville).
  * L'aperçu du total est indicatif : le serveur recalcule prix, frais et stock.
  */
-export function OrderEditor({ storeSlug, base, number, variants, cities, initial }: {
+export function OrderEditor({ storeSlug, base, number, variants, cities, initial, deal }: {
   storeSlug: string; base: string; number?: string; variants: Variant[]; cities: { id: string; name: string; fee: number }[];
   initial?: Omit<OrderInput, "lines" | "channel"> & { lines: Line[] };
+  deal?: Deal;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -26,6 +30,10 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
   const city = cities.find((c) => c.id === cityId);
   const price = (l: Line) => l.price ?? variants.find((v) => v.sku === l.sku)?.price ?? 0;
   const subtotal = lines.reduce((n, l) => n + price(l) * l.qty, 0);
+  const shipping = city?.fee ?? 0;
+  const discount = !deal ? 0 : deal.promo
+    ? promoAmount(deal.promo, lines.map((l) => ({ price: price(l), qty: l.qty, category: variants.find((v) => v.sku === l.sku)?.category ?? "" })), shipping)
+    : Math.min(deal.amount, subtotal + shipping);
   const set = (i: number, p: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p, ...(p.sku !== undefined && p.sku !== l.sku ? { price: undefined } : {}) } : l)));
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -37,7 +45,7 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
     start(async () => {
       const r = await saveOrder(storeSlug, number ?? "", {
         firstName: get("firstName"), lastName: get("lastName"), phone: get("phone"), cityId, neighborhood: get("neighborhood"), landmark: get("landmark"), note: get("note"),
-        channel: (get("channel") || "autre") as OrderInput["channel"], lines: chosen.map(({ sku, qty }) => ({ sku, qty })),
+        channel: (get("channel") || "autre") as OrderInput["channel"], ...(!number && { placedOn: get("placedOn") || undefined }), lines: chosen.map(({ sku, qty }) => ({ sku, qty })),
       });
       if (!r.ok) return setErr(r.error);
       router.push(`${base}/commandes/${r.number ?? number}`);
@@ -68,10 +76,12 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
               );
             })}
             <button type="button" className="nx-btn" onClick={() => setLines([...lines, { sku: "", qty: 1 }])} style={{ justifySelf: "start" }}><Icon name="plus" size={15} /> Ajouter un article</button>
-            <dl className="nx-dl" style={{ gridTemplateColumns: "1fr auto" }}>
+            <dl className="nx-dl sum">
               <dt>Sous-total</dt><dd className="mono">{xaf(subtotal)}</dd>
               <dt>Livraison</dt><dd className="mono">{city ? xaf(city.fee) : "—"}</dd>
-              <dt><strong style={{ color: "var(--nx-ink)" }}>Total</strong></dt><dd className="mono"><strong>{xaf(subtotal + (city?.fee ?? 0))}</strong></dd>
+              {discount > 0 && <><dt>Remise{deal?.label && ` (${deal.label})`}</dt><dd className="mono">− {xaf(discount)}</dd></>}
+              {!!deal?.paymentFee && <><dt>Frais de paiement</dt><dd className="mono">{xaf(deal.paymentFee)}</dd></>}
+              <dt><strong style={{ color: "var(--nx-ink)" }}>Total</strong></dt><dd className="mono"><strong>{xaf(subtotal + shipping - discount + (deal?.paymentFee ?? 0))}</strong></dd>
             </dl>
           </div>
         </section>
@@ -91,6 +101,7 @@ export function OrderEditor({ storeSlug, base, number, variants, cities, initial
             <label className="nx-field"><span>Quartier</span><input className="nx-input" name="neighborhood" defaultValue={initial?.neighborhood} /></label>
             <label className="nx-field"><span>Point de repère</span><input className="nx-input" name="landmark" defaultValue={initial?.landmark} /></label>
             {!number && <label className="nx-field"><span>Commande reçue par</span><select className="nx-select" name="channel" defaultValue="whatsapp">{CHANNELS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>}
+            {!number && <label className="nx-field"><span>Date de la commande</span><input className="nx-input" type="date" name="placedOn" max={todayDouala()} defaultValue={todayDouala()} /></label>}
             <label className="nx-field"><span>Note interne</span><textarea className="nx-textarea" name="note" defaultValue={initial?.note} /></label>
             {err && <p role="alert" style={{ color: "var(--nx-red)", fontSize: 13.5 }}>{err}</p>}
             <button className="nx-btn dark" type="submit" disabled={pending}><Icon name="check" size={16} /> {pending ? "Enregistrement…" : number ? "Enregistrer les modifications" : "Enregistrer la commande"}</button>

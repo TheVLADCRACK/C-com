@@ -2,18 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadFront } from "@/components/store/ctx";
 import { SlipDownload } from "@/components/store/slip";
+import { TemplatePage } from "@/components/store/site";
 import { Icon } from "@/components/ui/icons";
 
 export const metadata = { title: "Commande confirmée", robots: { index: false } };
 
 export default async function Confirmation({ params, searchParams }: { params: Promise<{ store: string; number: string }>; searchParams: Promise<{ t?: string }> }) {
-  const { store, base } = await loadFront(params);
+  const ctx = await loadFront(params), { store, base } = ctx;
   const { number } = await params;
   // La page n'affiche que le numéro ; le statut de paiement exige le jeton secret reçu à la commande.
   if (!/^[A-Z]{1,3}-\d{4}-\d{6}$/.test(number)) notFound();
   const token = String((await searchParams).t ?? "").slice(0, 100);
   const wa = store.contact.whatsapp ? `https://wa.me/${store.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Bonjour, je viens de passer la commande ${number}.`)}` : null;
-  return (
+  const page = (
     <div className="sf-page">
       <div className="sf-wrap" style={{ maxWidth: 760 }}>
         <div className="sf-panel sf-glass" style={{ textAlign: "center", justifyItems: "center", padding: "40px 24px" }}>
@@ -35,4 +36,5 @@ export default async function Confirmation({ params, searchParams }: { params: P
       </div>
     </div>
   );
+  return <TemplatePage slug="_confirmation" {...ctx} live={false} parts={{ page }} />;
 }

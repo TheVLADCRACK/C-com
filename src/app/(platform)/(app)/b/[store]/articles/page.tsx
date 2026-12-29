@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { getPosts } from "@/server/repo";
-import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
+import { openStore, type StoreParams } from "@/components/platform/store-ctx";
 import { Icon } from "@/components/ui/icons";
 import { dateFr } from "@/lib/format";
 
 export const metadata = { title: "Articles" };
 
 export default async function Articles({ params }: StoreParams) {
-  const { store, base } = await loadStore(params);
+  const { store, base } = await openStore(params, "site");
   const posts = (await getPosts(store.id, true));
   return (
     <>
@@ -23,13 +23,14 @@ export default async function Articles({ params }: StoreParams) {
               <tbody>
                 {posts.map((p) => (
                   <tr key={p.slug}>
-                    <td style={{ whiteSpace: "normal" }}><Link href={`${base}/articles/${p.slug}`}><strong style={{ fontWeight: 500 }}>{p.title}</strong></Link></td>
+                    <td style={{ whiteSpace: "normal" }}><Link href={`${base}/articles/${p.slug}`}><strong>{p.title}</strong></Link></td>
                     <td className="muted">{p.category}</td>
-                    <td><span className="nx-pill ok">Publié</span></td>
+                    <td><span className={`nx-pill ${p.status === "published" ? "ok" : "off"}`}>{p.status === "published" ? "Publié" : "Brouillon"}</span></td>
                     <td className="muted">{dateFr(p.publishedAt)}</td>
                     <td className="right mono">{p.minutes} min</td>
                   </tr>
                 ))}
+                {!posts.length && <tr><td colSpan={5} className="muted">Aucun article. Un guide d'utilisation ou une réponse à une question fréquente est un bon début.</td></tr>}
               </tbody>
             </table>
           </div>

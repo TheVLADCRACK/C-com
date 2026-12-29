@@ -1,16 +1,23 @@
 import { notFound } from "next/navigation";
-import { requireStaff } from "@/server/auth";
+import type { Area } from "@/lib/access";
+import { requireArea, requireStaff } from "@/server/auth";
 import { getBooks, getCatalog, getCities, getOrders, getStore } from "@/server/repo";
 
 export type StoreParams = { params: Promise<{ store: string }> };
 
-/** Boutique de l'URL /b/[store] (après contrôle de la session) avec ses données (lectures mises en cache pour la requête). 404 si inconnue. */
-export async function loadStore(params: StoreParams["params"]) {
-  const staff = await requireStaff(); // chaque page de boutique vérifie la session et l'appartenance à l'équipe
-  const { store: slug } = await params;
-  const store = await getStore(slug);
+/** Boutique de l'URL /b/[store], après contrôle de la session et du droit sur cette zone. 404 si inconnue. */
+export async function openStore(params: StoreParams["params"], area: Area) {
+  await requireStaff();
+  const store = await getStore((await params).store);
   if (!store) notFound();
+  const staff = await requireArea(area, store.id);
+  return { staff, store, base: `/b/${store.slug}`, lists: store.settings.lists };
+}
+
+/** openStore, plus toutes les données de gestion (écrans de calcul). Les écrans simples lisent seulement ce qu'ils affichent. */
+export async function loadStore(params: StoreParams["params"], area: Area) {
+  const ctx = await openStore(params, area), { store } = ctx;
   const [orders, books, catalog, cities] = await Promise.all([getOrders(store.id), getBooks(store), getCatalog(store.id), getCities(store.id, true)]);
   // Commandes archivées (tests, doublons) : seulement dans la liste des commandes, jamais dans les calculs.
-  return { staff, store, base: `/b/${store.slug}`, orders: orders.filter((o) => !o.archived), allOrders: orders, books, products: catalog.products, categories: catalog.categories, cities, lists: store.settings.lists };
+  return { ...ctx, orders: orders.filter((o) => !o.archived), allOrders: orders, books, products: catalog.products, categories: catalog.categories, cities };
 }

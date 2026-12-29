@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { one, q } from "@/lib/db";
 import { env } from "@/lib/env";
-import { clientIpHash, rateLimit, safeEqual } from "@/lib/security";
-import { audit, currentStaff, neonAuth } from "./auth";
+import { clientIpHash, rateLimit, safeEqual, sha256 } from "@/lib/security";
+import { currentStaff, isOwner, neonAuth } from "./auth";
+import { readInvite } from "./repo";
 
 export type AuthState = { error?: string } | undefined;
 
@@ -24,25 +25,51 @@ export async function signInAction(_: AuthState, form: FormData): Promise<AuthSt
   redirect("/");
 }
 
-const SignUp = z.object({ name: z.string().trim().min(2).max(80), email: z.email().max(200), password: z.string().min(12).max(200), token: z.string().min(8).max(200) }).strict();
+const Account = { name: z.string().trim().min(2).max(80), password: z.string().min(12).max(200) };
+const OwnerSignUp = z.object({ ...Account, email: z.email().max(200), token: z.string().min(8).max(200) }).strict();
+const InviteSignUp = z.object({ ...Account, invitation: z.string().min(20).max(100) }).strict();
 
-/** Création d'un accès : réservée au détenteur du code d'installation (ADMIN_SETUP_TOKEN) et aux emails de ADMIN_EMAILS. Les invitations viendront plus tard. */
+/** Compte Neon Auth pour cet email : créé, ou ouvert avec le même mot de passe s'il existe déjà. */
+async function openAccount(email: string, password: string, name: string) {
+  const up = await neonAuth().signUp.email({ email, password, name });
+  if (!up.error && up.data?.user?.id) return up.data.user.id;
+  const inn = await neonAuth().signIn.email({ email, password });
+  return inn.error ? null : (inn.data?.user?.id ?? null);
+}
+
+async function join(userId: string, email: string, name: string, areas: string[], storeIds: string[] | null, action: string) {
+  const s = await one<{ id: string }>(
+    `INSERT INTO ecom.staff (user_id, email, name, areas, store_ids) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (user_id) DO UPDATE SET active = true, name = EXCLUDED.name, areas = EXCLUDED.areas, store_ids = EXCLUDED.store_ids RETURNING id`, [userId, email, name, areas, storeIds]);
+  if (s) await q("INSERT INTO ecom.audit_log (actor_id, actor_name, action, target) VALUES ($1,$2,$3,$4)", [s.id, name, action, email]);
+}
+
+/** Premier accès : seulement une adresse de ADMIN_EMAILS, avec le code d'installation. */
 export async function signUpAction(_: AuthState, form: FormData): Promise<AuthState> {
-  const parsed = SignUp.safeParse({ name: form.get("name"), email: form.get("email"), password: form.get("password"), token: form.get("token") });
-  if (!parsed.success) return { error: "Vérifiez les champs : mot de passe de 12 caractères minimum." };
+  const d = OwnerSignUp.safeParse({ name: form.get("name"), email: form.get("email"), password: form.get("password"), token: form.get("token") });
+  if (!d.success) return { error: "Vérifiez les champs : mot de passe de 12 caractères minimum." };
   if (!(await rateLimit(`signup:${await clientIpHash()}`, 5, 3600))) return { error: "Trop de tentatives. Réessayez dans une heure." };
-  if (!safeEqual(parsed.data.token, env().ADMIN_SETUP_TOKEN)) return { error: "Code d'installation incorrect." };
-  const email = parsed.data.email.toLowerCase();
-  // Liste d'emails administrateurs (ADMIN_EMAILS) : si elle est renseignée, seuls ces emails peuvent créer un accès.
-  const allowed = env().ADMIN_EMAILS;
-  if (allowed.length && !allowed.includes(email)) return { error: "Cet email n'est pas autorisé comme administrateur." };
-  const { data, error } = await neonAuth().signUp.email({ email, password: parsed.data.password, name: parsed.data.name });
-  const userId = data?.user?.id;
-  if (error || !userId) return { error: "Création impossible : cet email a peut-être déjà un compte." };
-  const staff = await one<{ id: string; user_id: string; email: string; name: string }>(
-    "INSERT INTO ecom.staff (user_id, email, name, role) VALUES ($1,$2,$3,'admin') ON CONFLICT (user_id) DO UPDATE SET active = true RETURNING id, user_id, email, name",
-    [userId, email, parsed.data.name]);
-  if (staff) await audit({ id: staff.id, userId, email, name: staff.name, role: "admin" }, null, "Création d'un accès administrateur", email);
+  const email = d.data.email.toLowerCase();
+  // Même réponse dans les deux cas : on ne révèle pas quelles adresses sont propriétaires.
+  if (!safeEqual(d.data.token, env().ADMIN_SETUP_TOKEN) || !isOwner(email)) return { error: "Adresse ou code d'installation refusé." };
+  const userId = await openAccount(email, d.data.password, d.data.name);
+  if (!userId) return { error: "Un compte existe déjà avec un autre mot de passe. Utilisez « Mot de passe oublié »." };
+  await join(userId, email, d.data.name, [], null, "Création de l'accès propriétaire");
+  redirect("/");
+}
+
+/** Invitation : l'email et les droits viennent de l'invitation du propriétaire, jamais du formulaire. */
+export async function acceptInviteAction(_: AuthState, form: FormData): Promise<AuthState> {
+  const d = InviteSignUp.safeParse({ name: form.get("name"), password: form.get("password"), invitation: form.get("invitation") });
+  if (!d.success) return { error: "Vérifiez les champs : mot de passe de 12 caractères minimum." };
+  if (!(await rateLimit(`invite:${await clientIpHash()}`, 10, 3600))) return { error: "Trop de tentatives. Réessayez dans une heure." };
+  const inv = await readInvite(d.data.invitation);
+  if (!inv) return { error: "Invitation expirée ou déjà utilisée. Demandez-en une nouvelle au propriétaire." };
+  const userId = await openAccount(inv.email, d.data.password, d.data.name);
+  if (!userId) return { error: "Un compte existe déjà pour cette adresse : saisissez son mot de passe actuel." };
+  // Marquée utilisée seulement après la création du compte ; la garde évite un double usage simultané.
+  if (!(await one("UPDATE ecom.staff_invites SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL RETURNING token_hash", [sha256(d.data.invitation)]))) return { error: "Invitation déjà utilisée." };
+  await join(userId, inv.email, d.data.name, inv.areas, inv.store_ids, "Invitation acceptée");
   redirect("/");
 }
 

@@ -2,41 +2,86 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
-import type { Category, Product, Section } from "@/lib/types";
+import { isDark, themeVars } from "@/lib/tabula";
+import type { Promo } from "@/lib/promo";
+import type { Category, Product, Section, StoreTheme, Review } from "@/lib/types";
 import { useStore } from "./cart";
 import { ProductCard } from "./product-card";
 import { SubscribeForm } from "./subscribe-form";
+import { hasContent, TabulaView } from "./tabula";
 
-export type PostLite = { slug: string; title: string; excerpt: string; category: string; minutes: number };
-export type SectionData = { products: Product[]; categories: Category[]; posts: PostLite[]; heroImage: string | null };
+export type PostLite = { slug: string; title: string; excerpt: string; category: string; minutes: number; image: Product["images"][number] | null };
+/** `best` : produits du plus au moins vendu. `current` et `tokens` : produit, catégorie ou article de la page affichée. */
+export type SectionData = { products: Product[]; categories: Category[]; posts: PostLite[]; heroImage: string | null; best: string[]; promos: Promo[]; reviews: Review[]; now: number; current?: string; tokens?: Record<string, string> };
+/** Contenu fonctionnel d'une page fixe, par élément. */
+export type Parts = Record<string, React.ReactNode>;
 
-/** Rend la liste ordonnée de sections d'une page. Composants purs : utilisés par la boutique et par l'aperçu de l'éditeur. */
-export function Sections({ sections, data }: { sections: Section[]; data: SectionData }) {
-  return <>{sections.filter((s) => s.enabled).map((s) => <SectionView key={s.id} s={s} data={data} />)}</>;
+export function Core({ s, parts, edit = false }: { s: Extract<Section, { type: "core" }>; parts: Parts; edit?: boolean }) {
+  const x = parts[s.part];
+  if (!edit) return x ? <div className="sf-core" data-bare={s.bare || undefined}>{x}</div> : null;
+  return <div className="sf-core" data-bare={s.bare || undefined} data-section={s.id}>{x || <p className="sf-void">Rien à afficher ici pour cet exemple. L'élément apparaît quand il a du contenu.</p>}</div>;
 }
 
-/** Aperçu en direct : reçoit les sections modifiées depuis l'éditeur (même origine uniquement). */
-export function LiveSections({ sections, data, live }: { sections: Section[]; data: SectionData; live: boolean }) {
-  const [current, setCurrent] = useState(sections);
+/** Rend la liste ordonnée de sections d'une page (boutique et aperçu de l'éditeur). */
+export function Sections({ sections, data, parts = {}, edit = false }: { sections: Section[]; data: SectionData; parts?: Parts; edit?: boolean }) {
+  const { base } = useStore();
+  const shown = sections.filter((s) => s.enabled && (edit || hasContent(s, data)));
+  return <>{shown.map((s, i) => (s.type === "tabula"
+    ? <TabulaView key={s.id} s={s} previous={shown[i - 1]} base={base} data={data} edit={edit} />
+    : s.type === "core" ? <Core key={s.id} s={s} parts={parts} edit={edit} />
+    : edit ? <div key={s.id} data-section={s.id}><SectionView s={s} data={data} /></div> : <SectionView key={s.id} s={s} data={data} />))}</>;
+}
+
+/** Message envoyé par l'éditeur à l'aperçu, et retour de l'aperçu quand on clique un élément. */
+export type EditorMessage = { type: "ccom:site"; sections: Section[]; theme: StoreTheme; css: string; selected: { id: string; path: string } | null; scroll: boolean };
+export type PreviewMessage = { type: "ccom:ready" } | { type: "ccom:select"; id: string; path: string };
+
+/** Aperçu en direct : même origine uniquement. Un clic sélectionne l'élément au lieu de suivre le lien. */
+export function LiveSections({ sections, data, parts }: { sections: Section[]; data: SectionData; parts: Parts }) {
+  const [state, setState] = useState<{ sections: Section[]; css: string }>({ sections, css: "" });
+  const [target, setTarget] = useState<{ id: string; path: string; scroll: boolean } | null>(null);
+
+  const { setShop } = useStore();
   useEffect(() => {
-    if (!live) return;
-    const onMsg = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.data?.type !== "nerix:sections" || !Array.isArray(e.data.sections)) return;
-      setCurrent(e.data.sections as Section[]);
+    const send = (m: PreviewMessage) => window.parent.postMessage(m, window.location.origin);
+    const onMsg = (e: MessageEvent<EditorMessage>) => {
+      if (e.origin !== window.location.origin || e.data?.type !== "ccom:site") return;
+      const shop = e.data.theme.shop ?? {};
+      setState({ sections: e.data.sections, css: e.data.css });
+      setShop(shop);
+      setTarget(e.data.selected && { ...e.data.selected, scroll: e.data.scroll });
       const root = document.querySelector<HTMLElement>(".sf");
-      const colors: Record<string, unknown> = e.data.theme?.colors ?? {};
-      for (const [k, v] of Object.entries(colors))
-        if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) root?.style.setProperty(`--c-${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`, v);
-      if (e.data.theme?.headingFont === "sans" || e.data.theme?.headingFont === "serif") root?.setAttribute("data-heading", e.data.theme.headingFont);
+      for (const [k, v] of Object.entries(themeVars(e.data.theme))) root?.style.setProperty(k, String(v));
+      root?.setAttribute("data-header", shop.header ?? "flottant");
+      root?.setAttribute("data-look", shop.look ?? "");
+      root?.setAttribute("data-heading", e.data.theme.headingFont);
+      root?.toggleAttribute("data-dark", isDark(e.data.theme.colors.bg));
+    };
+    const onClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = e.target as HTMLElement, section = el.closest<HTMLElement>("[data-section]");
+      if (section) send({ type: "ccom:select", id: section.dataset.section!, path: el.closest<HTMLElement>("[data-path]")?.dataset.path ?? "" });
     };
     window.addEventListener("message", onMsg);
-    window.parent?.postMessage({ type: "nerix:ready" }, window.location.origin);
-    return () => window.removeEventListener("message", onMsg);
-  }, [live]);
-  return <Sections sections={current} data={data} />;
+    document.addEventListener("click", onClick, true);
+    send({ type: "ccom:ready" });
+    return () => { window.removeEventListener("message", onMsg); document.removeEventListener("click", onClick, true); };
+  }, [setShop]);
+
+  useEffect(() => {
+    if (!target) return;
+    const section = document.querySelector(`[data-section="${CSS.escape(target.id)}"]`);
+    const el = target.path ? (section?.querySelector(`[data-path="${CSS.escape(target.path)}"]`) ?? section) : section;
+    el?.setAttribute("data-selected", "");
+    if (target.scroll) el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    return () => el?.removeAttribute("data-selected");
+  }, [target, state]);
+
+  return <><style>{state.css}</style><Sections sections={state.sections} data={data} parts={parts} edit /></>;
 }
 
-function SectionView({ s, data }: { s: Section; data: SectionData }) {
+function SectionView({ s, data }: { s: Exclude<Section, { type: "tabula" | "core" }>; data: SectionData }) {
   const { base } = useStore();
   switch (s.type) {
     case "hero": {

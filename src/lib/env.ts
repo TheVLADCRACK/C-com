@@ -15,10 +15,15 @@ const schema = z.object({
   CRON_SECRET: z.string().min(24),
   TOKEN_SECRET: z.string().min(32),
   APP_URL: z.url(),
-  KPAY_BASE_URL: z.url().default("https://admin.kpay.site"),
-  KPAY_API_KEY: z.string().regex(/^(kpay_(test|live)_\S+)?$/).default(""),
-  KPAY_SECRET_KEY: z.string().default(""),
-  KPAY_WEBHOOK_SECRET: z.string().default(""),
+  CONTACT_EMAIL: z.email().default("contact@nerix.site"),
+  SEBPAY_PUBLIC_KEY: z.string().regex(/^(pk_(test|live)_\S+)?$/).default(""),
+  SEBPAY_SECRET_KEY: z.string().default(""),
+  SEBPAY_WEBHOOK_SECRET: z.string().default(""),
+  SASPAY_API_KEY: z.string().regex(/^(sk_(test|live)_\S+)?$/).default(""),
+  SASPAY_WEBHOOK_SECRET: z.string().default(""),
+  GENIUSPAY_API_KEY: z.string().regex(/^(pk_(sandbox|live)_\S+)?$/).default(""),
+  GENIUSPAY_API_SECRET: z.string().default(""),
+  GENIUSPAY_WEBHOOK_SECRET: z.string().default(""),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -34,13 +39,8 @@ export function env(): Env {
       throw new Error(`Configuration invalide : ${keys}`);
     }
     cached = parsed.data;
-    if (cached.KPAY_API_KEY.startsWith("kpay_live_") && !cached.APP_URL.startsWith("https://")) throw new Error("Clé KPay live hors production");
+    const live = [cached.SEBPAY_PUBLIC_KEY, cached.SASPAY_API_KEY, cached.GENIUSPAY_API_KEY].some((k) => k.includes("_live_"));
+    if (live && !cached.APP_URL.startsWith("https://")) { cached = undefined; throw new Error("Clé de paiement réelle hors production"); }
   }
   return cached;
 }
-
-/** Paiement en ligne actif seulement si les deux clés KPay et le secret du webhook sont renseignés. */
-export const onlinePayEnabled = () => {
-  const e = env();
-  return Boolean(e.KPAY_API_KEY && e.KPAY_SECRET_KEY && e.KPAY_WEBHOOK_SECRET);
-};

@@ -2,7 +2,10 @@ import "server-only";
 // Lecture des données d'une boutique (schéma ecom). Chaque requête filtre par store_id ; mises en cache par requête HTTP (React cache).
 import { cache } from "react";
 import { one, q } from "@/lib/db";
+import type { Promo } from "@/lib/promo";
 import type { Books, Lot } from "@/lib/finance";
+import { doualaIso } from "@/lib/format";
+import { sha256 } from "@/lib/security";
 import type { Category, City, ContactMessage, Order, Page, Post, Product, ProductBlock, ProductPage, Review, Section, Store, StoreTheme } from "@/lib/types";
 import { renderMarkdown } from "./content";
 import { availability } from "./stock";
@@ -17,7 +20,7 @@ type StoreRow = { id: string; slug: string; name: string; tagline: string; statu
 const DEFAULT_LISTS: Lists = {
   chargeCategories: ["Publicité", "Loyer", "Internet", "Électricité", "Salaires", "Transport", "Fournitures", "Autre"],
   paymentMethods: ["Espèces", "Mobile Money", "Virement", "Autre"],
-  couriers: [],
+  couriers: ["Moi"],
   adPlatforms: ["Meta Ads", "TikTok Ads", "Google Ads", "Autre"],
   cancelReasons: ["Client indisponible", "Refus du produit", "Mauvaise adresse", "Numéro incorrect", "Prix contesté", "Autre"],
   lossReasons: ["Casse", "Produit défectueux", "Vol", "Offert", "Autre"],
@@ -60,7 +63,7 @@ export const getStore = cache(async (slug: string) => {
   return r[0] ? toStore(r[0]) : null;
 });
 
-const iso = (d: Date | string | null) => (d === null ? undefined : typeof d === "string" ? d : d.toISOString());
+const iso = (d: Date | string | null) => (d === null ? undefined : doualaIso(d));
 const day = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10) : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10));
 
 /** Commandes avec leurs lignes (l'historique se lit à part, seulement là où il s'affiche). */
@@ -75,7 +78,7 @@ export const getOrders = cache(async (storeId: string): Promise<Order[]> => {
     id: o.id, number: o.number, storeSlug: "", placedAt: iso(o.placed_at)!, status: o.status, paymentStatus: o.payment_status, fulfillmentStatus: o.fulfillment_status,
     paymentMethod: o.payment_method, customer: { firstName: "", lastName: "", phone: "", ...o.customer }, city: o.city, neighborhood: o.neighborhood, landmark: o.landmark,
     lines: (L.get(o.id) ?? []).map((l) => ({ sku: l.sku, name: l.name, variant: l.variant, unitPrice: l.unit_price, quantity: l.quantity })),
-    subtotal: o.subtotal, shipping: o.shipping, total: o.total, discount: o.discount || undefined, paymentFee: o.payment_fee || undefined,
+    subtotal: o.subtotal, shipping: o.shipping, total: o.total, discount: o.discount || undefined, promo: o.promo || undefined, promotionId: o.promotion_id ?? undefined, paymentFee: o.payment_fee || undefined,
     courier: o.courier ?? undefined, courierFee: o.courier_fee ?? undefined, deliveredAt: iso(o.delivered_at), settled: o.settled, source: o.source ?? undefined,
     cancelReason: o.cancel_reason ?? undefined, note: o.note || undefined, archived: o.archived || undefined,
     events: [],
@@ -112,10 +115,10 @@ export const getBooks = cache(async (store: StoreFull): Promise<Books> => {
 /** Stock disponible par SKU (voir server/stock.ts). */
 export const getAvailability = cache(async (storeId: string) => availability(q as never, storeId));
 
-export const getCatalog = cache(async (storeId: string) => {
+export const getCatalog = cache(async (storeId: string, archived = false) => {
   const [cats, products, images, variants, stock] = await Promise.all([
     q<{ id: string; slug: string; path: string; parent_path: string | null; name: string; description: string }>("SELECT id, slug, path, parent_path, name, description FROM ecom.categories WHERE store_id = $1 ORDER BY position", [storeId]),
-    q<Record<string, any>>("SELECT * FROM ecom.products WHERE store_id = $1 AND status <> 'archived' ORDER BY position, created_at", [storeId]), // eslint-disable-line @typescript-eslint/no-explicit-any
+    q<Record<string, any>>("SELECT * FROM ecom.products WHERE store_id = $1 AND (status = 'archived') = $2 ORDER BY position, created_at", [storeId, archived]), // eslint-disable-line @typescript-eslint/no-explicit-any
     q<{ product_id: string; src: string; src_set: string; alt: string; width: number; height: number; kind: "photo" | "creative" }>("SELECT product_id, src, src_set, alt, width, height, kind FROM ecom.product_images WHERE store_id = $1 ORDER BY position", [storeId]),
     q<{ id: string; product_id: string; sku: string; title: string; price: number; compare_at: number | null }>("SELECT id, product_id, sku, title, price, compare_at FROM ecom.variants WHERE store_id = $1 ORDER BY position", [storeId]),
     getAvailability(storeId),
@@ -148,20 +151,25 @@ export const getCarts = cache(async (store: Store): Promise<AbandonedCart[]> =>
     .map((c) => ({ id: c.id, name: `${c.customer.firstName ?? ""} ${c.customer.lastName ?? ""}`.trim() || "Client", phone: c.customer.phone ?? "", city: c.city, lines: c.lines, total: c.total,
       status: c.status, orderNumber: c.order_number, updatedAt: new Date(c.updated_at).toISOString() })));
 
+/** Fiches client : note et étiquettes, par téléphone (chiffres seuls). */
+export const getCustomerNotes = cache(async (storeId: string) => new Map((await q<{ phone: string; note: string; tags: string[] }>("SELECT phone, note, tags FROM ecom.customers WHERE store_id = $1", [storeId])).map((c) => [c.phone, c])));
+
 export const getReviews = cache(async (store: Store): Promise<Review[]> =>
   (await q<Record<string, any>>("SELECT * FROM ecom.reviews WHERE store_id = $1 ORDER BY created_at DESC", [store.id])) // eslint-disable-line @typescript-eslint/no-explicit-any
     .map((r) => ({ id: r.id, storeSlug: store.slug, productSlug: r.product_slug, name: r.name, city: r.city, rating: r.rating, text: r.text, photo: r.photo, source: r.source, consent: r.consent, published: r.published, createdAt: r.created_at.toISOString() })));
 
 type PostRow = { slug: string; title: string; excerpt: string; category: string; body_md: string; sources: Post["sources"]; product_slugs: string[]; minutes: number; published_at: Date; status: string };
-const toPost = (p: PostRow): Post => ({ slug: p.slug, title: p.title, excerpt: p.excerpt, category: p.category, publishedAt: p.published_at.toISOString(), minutes: p.minutes, bodyHtml: renderMarkdown(p.body_md), sources: p.sources, productSlugs: p.product_slugs });
+const toPost = (p: PostRow): Post & { status: string } => ({ status: p.status, slug: p.slug, title: p.title, excerpt: p.excerpt, category: p.category, publishedAt: p.published_at.toISOString(), minutes: p.minutes, bodyHtml: renderMarkdown(p.body_md), sources: p.sources, productSlugs: p.product_slugs });
 export const getPosts = cache(async (storeId: string, all = false) =>
   (await q<PostRow>(`SELECT * FROM ecom.posts WHERE store_id = $1 ${all ? "" : "AND status = 'published' AND published_at <= now()"} ORDER BY published_at DESC`, [storeId])).map(toPost));
 export const getPostBySlug = cache(async (storeId: string, slug: string) => {
   const r = await q<PostRow>("SELECT * FROM ecom.posts WHERE store_id = $1 AND slug = $2", [storeId, slug]);
-  return r[0] ? { ...toPost(r[0]), bodyMd: r[0].body_md, status: r[0].status } : null;
+  return r[0] ? { ...toPost(r[0]), bodyMd: r[0].body_md } : null;
 });
 export const getPages = cache(async (storeId: string): Promise<(Page & { bodyMd: string })[]> =>
-  (await q<{ slug: string; title: string; body_md: string }>("SELECT slug, title, body_md FROM ecom.pages WHERE store_id = $1 ORDER BY title", [storeId])).map((p) => ({ slug: p.slug, title: p.title, bodyHtml: renderMarkdown(p.body_md), bodyMd: p.body_md })));
+  (await q<{ slug: string; title: string; body_md: string; sections: Section[] }>("SELECT slug, title, body_md, sections FROM ecom.pages WHERE store_id = $1 ORDER BY title", [storeId])).map((p) => ({ slug: p.slug, title: p.title, bodyHtml: renderMarkdown(p.body_md), bodyMd: p.body_md, sections: p.sections })));
+/** Titres et adresses seulement : menus et pied de page, sans les pages fixes composées (« _shop »…). */
+export const getPageLinks = cache((storeId: string) => q<{ slug: string; title: string }>("SELECT slug, title FROM ecom.pages WHERE store_id = $1 AND NOT starts_with(slug, '_') ORDER BY title", [storeId]));
 export const getPageBySlug = async (storeId: string, slug: string) => (await getPages(storeId)).find((p) => p.slug === slug) ?? null;
 
 /** Journal d'audit (actions de l'équipe). */
@@ -177,20 +185,12 @@ export const getMenuCounts = cache(async () => {
   return { pending: Object.fromEntries(rows.map((r) => [r.slug, Number(r.pending)])), unread: Object.fromEntries(rows.map((r) => [r.slug, Number(r.unread)])) };
 });
 
-/** Vue plateforme : toutes les boutiques, commandes et registres réunis. */
-export const getPlatform = cache(async () => {
-  const stores = await listStores();
-  const per = await Promise.all(stores.map(async (s) => ({ store: s, orders: (await getOrders(s.id)).filter((o) => !o.archived).map((o) => ({ ...o, storeSlug: s.slug })), books: await getBooks(s), products: (await getCatalog(s.id)).products.length })));
-  const books: Books = {
-    taxRate: stores[0]?.settings.taxRate ?? 0.25, eurRate: stores[0]?.settings.eurRate ?? 656, lowStock: stores[0]?.settings.lowStock ?? 5,
-    withdrawRate: stores[0]?.settings.withdrawRate ?? 0.01, stateTax: stores[0]?.settings.stateTax ?? 54,
-    lots: per.flatMap((p) => p.books.lots), campaigns: per.flatMap((p) => p.books.campaigns), charges: per.flatMap((p) => p.books.charges), losses: per.flatMap((p) => p.books.losses),
-  };
-  return { stores: per, orders: per.flatMap((p) => p.orders).sort((a, b) => b.placedAt.localeCompare(a.placedAt)), books };
-});
+export type StaffRow = { id: string; name: string; email: string; active: boolean; areas: string[]; store_ids: string[] | null; last_seen: Date | null };
+export const listStaff = () => q<StaffRow>("SELECT id, name, email, active, areas, store_ids, last_seen FROM ecom.staff ORDER BY created_at");
 
-export const listStaff = cache(async () =>
-  q<{ id: string; name: string; email: string; role: string; active: boolean; last_seen: Date | null }>("SELECT id, name, email, role, active, last_seen FROM ecom.staff ORDER BY created_at"));
+export type InviteRow = { token_hash: string; email: string; areas: string[]; store_ids: string[] | null; expires_at: Date };
+export const listInvites = () => q<InviteRow>("SELECT token_hash, email, areas, store_ids, expires_at FROM ecom.staff_invites WHERE used_at IS NULL AND expires_at > now() ORDER BY created_at DESC");
+export const readInvite = (token: string) => one<InviteRow>("SELECT token_hash, email, areas, store_ids, expires_at FROM ecom.staff_invites WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()", [sha256(token)]);
 
 /** Quantités livrées par SKU (tri « meilleures ventes »), sans charger les commandes. */
 export const getSoldBySku = cache(async (storeId: string) =>
@@ -199,8 +199,11 @@ export const getSoldBySku = cache(async (storeId: string) =>
 
 /** Suivi public : numéro ET téléphone exigés (jamais de lecture par simple identifiant). Ne renvoie que l'utile au client. */
 export async function findOrderForTracking(storeId: string, number: string, phone: string) {
-  const r = await q<{ number: string; placed_at: Date; status: Order["status"]; city: string; total: number; payment_status: Order["paymentStatus"] }>(
-    "SELECT number, placed_at, status, city, total, payment_status FROM ecom.orders WHERE store_id = $1 AND number = $2 AND customer ->> 'phone' = $3", [storeId, number, phone]);
+  const r = await q<{ number: string; placed_at: Date; status: Order["status"]; city: string; total: number; payment_status: Order["paymentStatus"]; to_review: { slug: string; name: string }[] }>(
+    `SELECT number, placed_at, status, city, total, payment_status, CASE WHEN status = 'completed' THEN coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('slug', p.slug, 'name', p.name))
+       FROM ecom.order_lines l JOIN ecom.variants v ON v.store_id = l.store_id AND v.sku = l.sku JOIN ecom.products p ON p.id = v.product_id
+       WHERE l.order_id = o.id AND NOT EXISTS (SELECT 1 FROM ecom.reviews r WHERE r.order_id = o.id AND r.product_slug = p.slug)), '[]') ELSE '[]' END to_review
+     FROM ecom.orders o WHERE store_id = $1 AND number = $2 AND customer ->> 'phone' = $3`, [storeId, number, phone]);
   return r[0] ?? null;
 }
 
@@ -214,7 +217,7 @@ export const getTraffic = cache(async (storeId: string, from: string, to: string
     q<{ live: string }>("SELECT count(DISTINCT visitor) live FROM ecom.visits WHERE store_id = $1 AND at > now() - interval '5 minutes'", [storeId]),
   ]);
   // since : première visite comptée sur la période (le taux de conversion ne compte que les commandes à partir de là).
-  return { visitors: Number(range[0]?.visitors ?? 0), views: Number(range[0]?.views ?? 0), live: Number(live[0]?.live ?? 0), since: range[0]?.first ? new Date(range[0].first).toISOString() : null };
+  return { visitors: Number(range[0]?.visitors ?? 0), views: Number(range[0]?.views ?? 0), live: Number(live[0]?.live ?? 0), since: range[0]?.first ? doualaIso(range[0].first) : null };
 });
 
 /** Visiteurs uniques d'une campagne : ceux arrivés par son lien suivi, sinon tous ceux de sa période. */
@@ -226,3 +229,13 @@ export async function campaignVisitors(storeId: string, c: { code: string; start
   const code = Number(r?.code ?? 0);
   return code ? { visitors: code, byCode: true } : { visitors: Number(r?.period ?? 0), byCode: false };
 }
+
+type PromoRow = { id: string; name: string; code: string | null; kind: Promo["kind"]; value: number; category: string; min_subtotal: number; starts_at: Date; ends_at: Date | null; max_uses: number | null; used: number; once_per_customer: boolean; active: boolean; banner: boolean; popup: boolean; title: string; message: string; given: number; sales: number };
+/** Promotions avec leurs résultats, comptés sur les commandes réelles (annulées et archivées exclues). */
+export const getPromotions = cache(async (storeId: string): Promise<(Promo & { given: number; sales: number })[]> =>
+  (await q<PromoRow>(`SELECT p.*, count(o.id)::int used, coalesce(sum(o.discount), 0)::int given, coalesce(sum(o.total), 0)::int sales
+     FROM ecom.promotions p LEFT JOIN ecom.orders o ON o.promotion_id = p.id AND o.status <> 'cancelled' AND NOT o.archived
+     WHERE p.store_id = $1 GROUP BY p.id ORDER BY p.created_at DESC`, [storeId])).map((r) => ({
+    id: r.id, name: r.name, code: r.code, kind: r.kind, value: r.value, category: r.category, minSubtotal: r.min_subtotal, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at?.toISOString() ?? null,
+    maxUses: r.max_uses, used: r.used, oncePerCustomer: r.once_per_customer, active: r.active, banner: r.banner, popup: r.popup, title: r.title, message: r.message, given: r.given, sales: r.sales,
+  })));

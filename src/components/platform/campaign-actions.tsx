@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
 import { editCampaign } from "@/server/actions/manage";
+import { todayDouala } from "@/lib/format";
 
 /**
  * Ajouter du budget (compté le jour de l'ajout), arrêter une campagne à une date (aujourd'hui par défaut, ou sa vraie date de fin),
@@ -12,7 +13,7 @@ export function CampaignActions({ storeSlug, id, running, start: startDate, end 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [add, setAdd] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayDouala();
   const [stopOn, setStopOn] = useState<string | null>(null);
   const run = (input: Parameters<typeof editCampaign>[2]) => start(async () => { const r = await editCampaign(storeSlug, id, input); if (!r.ok) alert(r.error); setAdd(null); setStopOn(null); router.refresh(); });
   return (

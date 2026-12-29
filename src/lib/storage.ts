@@ -19,11 +19,15 @@ const s3 = () =>
 export const publicMediaUrl = (key: string) => `${env().AWS_ENDPOINT_URL_S3}/${env().S3_BUCKET}/${key}`;
 
 async function put(key: string, body: Buffer, contentType: string) {
-  const res = await s3().fetch(publicMediaUrl(key), {
-    method: "PUT",
-    body: new Uint8Array(body),
-    headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" },
-  });
+  const headers = { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" };
+  const bytes = new Uint8Array(body);
+  // Signer puis envoyer les octets nous-mêmes : passé en flux, le corps perd son Content-Length et le stockage répond 501.
+  const send = async () => {
+    const signed = await s3().sign(publicMediaUrl(key), { method: "PUT", headers, body: bytes });
+    return fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+  };
+  let res = await send();
+  if (res.status === 429 || res.status >= 502) res = await send();
   if (!res.ok) throw new Error(`Stockage : échec de l'envoi (${res.status})`);
 }
 

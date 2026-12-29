@@ -8,12 +8,12 @@ import { stockLeft } from "@/lib/finance";
 export async function generateMetadata({ params }: { params: Promise<{ store: string; slug: string }> }) {
   const { slug } = await params;
   if (slug === "nouveau") return { title: "Nouveau produit" };
-  const { products } = await loadStore(params);
+  const { products } = await loadStore(params, "catalogue");
   return { title: products.find((x) => x.slug === slug)?.name ?? "Produit" };
 }
 
 export default async function ProductEdit({ params }: { params: Promise<{ store: string; slug: string }> }) {
-  const { store, base, products, categories, books, orders } = await loadStore(params);
+  const { store, base, products, categories, books, orders } = await loadStore(params, "catalogue");
   const { slug } = await params;
   const isNew = slug === "nouveau";
   const p = isNew ? null : (products.find((x) => x.slug === slug) ?? null);
@@ -26,7 +26,7 @@ export default async function ProductEdit({ params }: { params: Promise<{ store:
     <>
       <ProductEditor storeSlug={store.slug} base={base} product={p} categories={categories} stockItems={stockItems} />
       {p && <ProductBlocksEditor key={p.slug} storeSlug={store.slug} productSlug={p.slug} initial={p.body} images={p.images.map(({ src, alt }) => ({ src, alt }))} />}
-      {p && <p className="muted" style={{ fontSize: 13 }}>Ordre des sections, boutons d'achat et garanties communs à tous les produits : <Link href={`${base}/editeur/produit`} style={{ color: "var(--nx-blue)" }}>modèle de page produit</Link>.</p>}
+      {p && <p className="muted" style={{ fontSize: 13 }}>Ordre des sections commun à tous les produits : <Link href={`${base}/editeur?page=_produit`} style={{ color: "var(--nx-accent)" }}>modèle de page produit</Link>.</p>}
       {p && p.specs.length > 0 && (
         <section className="nx-panel">
           <header><span className="nx-label">Caractéristiques (avec source)</span></header>

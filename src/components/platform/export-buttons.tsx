@@ -1,6 +1,6 @@
 "use client";
 import { Icon } from "@/components/ui/icons";
-import { type ReportRow, reportCsv, reportPdf } from "@/lib/report";
+import { type ReportRow, reportCsv, reportPdf, toCsv } from "@/lib/report";
 
 function save(data: BlobPart, type: string, name: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -18,3 +18,6 @@ export function ExportButtons({ store, title, file, rows, total }: { store: stri
     </>
   );
 }
+
+/** Export Excel d'un tableau déjà affiché. */
+export const CsvButton = ({ file, rows }: { file: string; rows: (string | number)[][] }) => <button type="button" className="nx-btn" onClick={() => save(toCsv(rows), "text/csv;charset=utf-8", `${file}.csv`)}><Icon name="download" size={16} /> Exporter</button>;

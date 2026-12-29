@@ -1,5 +1,5 @@
 import { CartConvert } from "@/components/platform/cart-convert";
-import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
+import { openStore, type StoreParams } from "@/components/platform/store-ctx";
 import { Kpi } from "@/components/platform/ui";
 import { Icon } from "@/components/ui/icons";
 import { displayPhone, nf, xaf } from "@/lib/format";
@@ -12,10 +12,10 @@ export const metadata = { title: "Paniers abandonnés" };
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Douala" });
 
 export default async function Carts({ params }: StoreParams) {
-  const { store, base } = await loadStore(params);
+  const { store, base } = await openStore(params, "commandes");
   const carts = await getCarts(store);
   const todo = carts.filter((c) => c.status !== "ordered");
-  const recovered = carts.filter((c) => c.status === "ordered");
+  const recovered = [...new Map(carts.filter((c) => c.status === "ordered").map((c) => [c.orderNumber, c])).values()];
   const rate = carts.length ? Math.round((recovered.length / carts.length) * 100) : 0;
   return (
     <>
@@ -38,9 +38,9 @@ export default async function Carts({ params }: StoreParams) {
                   return (
                     <tr key={c.id}>
                       <td className="muted">{when(c.updatedAt)}</td>
-                      <td><strong style={{ fontWeight: 500 }}>{c.name}</strong><br /><small className="mono muted">{c.phone ? displayPhone(c.phone) : "—"}</small></td>
+                      <td><strong>{c.name}</strong><br /><small className="mono muted">{c.phone ? displayPhone(c.phone) : "—"}</small></td>
                       <td className="muted">{c.city || "—"}</td>
-                      <td>{c.lines.map((l) => `${l.name} × ${l.quantity}`).join(", ")}</td>
+                      <td className="clip">{c.lines.map((l) => `${l.name} × ${l.quantity}`).join(", ")}</td>
                       <td className="right mono">{xaf(c.total)}</td>
                       <td>{c.status === "ordered" ? <a className="nx-pill ok" href={`${base}/commandes/${c.orderNumber}`}>Commandé {c.orderNumber}</a> : <CartConvert storeSlug={store.slug} base={base} id={c.id} name={c.name} />}</td>
                       <td>{c.status !== "ordered" && c.phone && <a className="nx-btn ghost" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`Écrire à ${c.name} sur WhatsApp`}><Icon name="message" size={15} /> WhatsApp</a>}</td>

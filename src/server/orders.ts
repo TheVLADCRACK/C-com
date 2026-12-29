@@ -1,5 +1,6 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
+import { bestPromo, type Promo, promoAmount, type PromoLine, promoState } from "@/lib/promo";
 
 /** Lignes d'une commande en une seule requête (moins d'allers-retours, transaction plus courte). */
 export async function insertLines(t: Tx, storeId: string, orderId: string, lines: { sku: string; name: string; title: string; price: number; qty: number }[]) {
@@ -16,4 +17,35 @@ export async function nextOrderNumber(t: Tx, store: { id: string; name: string }
   const c = await t.one<{ last: number }>(
     "INSERT INTO ecom.order_counters (store_id, year, last) VALUES ($1, $2, 1) ON CONFLICT (store_id, year) DO UPDATE SET last = ecom.order_counters.last + 1 RETURNING last", [store.id, year]);
   return `${initials(store.name)}-${year}-${String(c!.last).padStart(6, "0")}`;
+}
+
+const PROMO = `SELECT p.id, p.name, p.code, p.kind, p.value, p.category, p.min_subtotal "minSubtotal", p.starts_at "startsAt", p.ends_at "endsAt", p.max_uses "maxUses", p.once_per_customer "oncePerCustomer",
+  p.active, p.banner, p.popup, p.title, p.message, (SELECT count(*)::int FROM ecom.orders o WHERE o.promotion_id = p.id AND o.status <> 'cancelled' AND NOT o.archived) used FROM ecom.promotions p WHERE p.store_id = $1`;
+const toPromo = (r: Promo): Promo => ({ ...r, startsAt: new Date(r.startsAt).toISOString(), endsAt: r.endsAt && new Date(r.endsAt).toISOString() });
+
+/** Promotion d'un code saisi, si elle est utilisable maintenant ; sinon la raison, en clair. */
+export async function findPromo(t: Pick<Tx, "q">, storeId: string, code: string): Promise<Promo | { error: string }> {
+  const [r] = await t.q<Promo>(`${PROMO} AND p.code = $2`, [storeId, code.toUpperCase()]);
+  const state = r && promoState(toPromo(r), Date.now());
+  if (!r || state === "paused") return { error: "Ce code n'existe pas." };
+  if (state !== "live") return { error: { ended: "Ce code a expiré.", planned: "Ce code n'est pas encore actif.", full: "Ce code a déjà été utilisé le nombre de fois prévu." }[state!] };
+  return toPromo(r);
+}
+
+/** Remise d'une nouvelle commande, sous le verrou de la boutique : code saisi ou promotion automatique, la plus avantageuse des deux. */
+export async function applyPromo(t: Tx, storeId: string, code: string, phone: string, lines: PromoLine[], shipping: number): Promise<{ promo?: Promo; amount: number } | { error: string }> {
+  const promos = (await t.q<Promo>(`${PROMO} AND p.code IS NULL AND p.active`, [storeId])).map(toPromo);
+  const typed = code ? await findPromo(t, storeId, code) : null;
+  if (typed && "error" in typed) return typed;
+  if (typed && !promoAmount(typed, lines, shipping)) return { error: typed.minSubtotal ? `Ce code s'applique à partir de ${typed.minSubtotal.toLocaleString("fr-FR")} FCFA d'articles concernés.` : "Ce code ne s'applique pas à ces articles." };
+  const all = typed ? [typed, ...promos] : promos, once = all.filter((p) => p.oncePerCustomer).map((p) => p.id);
+  const done = new Set(once.length ? (await t.q<{ id: string }>("SELECT DISTINCT promotion_id id FROM ecom.orders WHERE store_id = $1 AND promotion_id = ANY($2::uuid[]) AND customer->>'phone' = $3 AND status <> 'cancelled'", [storeId, once, phone])).map((r) => r.id) : []);
+  if (typed && done.has(typed.id)) return { error: "Vous avez déjà utilisé ce code." };
+  return bestPromo(all.filter((p) => !done.has(p.id)), lines, shipping, Date.now()) ?? { amount: 0 };
+}
+
+/** Remise d'une commande modifiée : la promotion d'origine est recalculée sur les nouveaux articles, même terminée depuis. Une remise libre reste telle quelle. */
+export async function keepPromo(t: Tx, storeId: string, promotionId: string | null, discount: number, lines: PromoLine[], subtotal: number, shipping: number): Promise<number> {
+  const [r] = promotionId ? await t.q<Promo>(`${PROMO} AND p.id = $2`, [storeId, promotionId]) : [];
+  return r ? promoAmount(toPromo(r), lines, shipping) : Math.min(discount, subtotal + shipping);
 }

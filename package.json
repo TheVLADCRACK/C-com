@@ -1,5 +1,5 @@
 {
-  "name": "energy-plus",
+  "name": "c-com",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,6 +12,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "tabula": "node scripts/tabula-build.mjs",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "db:seed": "node --env-file=.env.local scripts/seed.mjs",
     "media:import": "node --env-file=.env.local scripts/import-media.mjs",

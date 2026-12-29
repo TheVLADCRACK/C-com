@@ -2,18 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
-import type { ProductBlock, ProductPage, ProductPageKey } from "@/lib/types";
+import type { ProductBlock, ProductPage } from "@/lib/types";
 import { saveProductBody, saveProductPage } from "@/server/actions/settings";
 
-const LABELS: Record<ProductPageKey, [string, string]> = {
-  assure: ["Garanties", "Paiement à la livraison, délai, appel… sous les boutons d'achat."],
-  benefits: ["Pourquoi ce produit", "Les avantages saisis sur chaque produit."],
-  blocks: ["Blocs du produit", "Textes et sections image + texte propres à chaque produit."],
-  howto: ["Comment ça marche", "Les images de type « Créative » du produit."],
-  reviews: ["Avis clients", "Seulement les avis réels publiés avec l'accord du client."],
-  faq: ["Questions fréquentes", "La FAQ saisie sur chaque produit."],
-  related: ["Produits similaires", "Carrousel des autres produits."],
-};
 const ICONS: ProductPage["assure"][number]["icon"][] = ["cash", "truck", "phone", "refresh", "shield", "gift", "star", "clock"];
 const ICON_FR: Record<ProductPage["assure"][number]["icon"], string> = { cash: "Espèces", truck: "Camion", phone: "Téléphone", refresh: "Échange", shield: "Bouclier", gift: "Cadeau", star: "Étoile", clock: "Horloge" };
 const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j]!, b[i]!]; return b; };
@@ -37,30 +28,13 @@ const Arrows = ({ i, n, onMove }: { i: number; n: number; onMove: (d: number) =>
   </span>
 );
 
-/** Modèle commun à toutes les pages produit : ordre et visibilité des sections, boutons d'achat, garanties. */
+/** Réglages communs à toutes les fiches produit. L'ordre des sections se compose dans l'éditeur. */
 export function ProductPageEditor({ storeSlug, initial }: { storeSlug: string; initial: ProductPage }) {
   const [p, setP] = useState(initial);
   const s = useSave();
   return (
-    <div className="nx-grid form">
-      <section className="nx-panel">
-        <header><span className="nx-label">Sections (dans l'ordre d'affichage)</span></header>
-        <div className="nx-card flush">
-          <table className="nx-table">
-            <tbody>
-              <tr><td><strong style={{ fontWeight: 500 }}>Photos, prix et boutons d'achat</strong><br /><small className="muted">Toujours en haut de la page.</small></td><td /><td /></tr>
-              {p.sections.map((x, i) => (
-                <tr key={x.key} style={{ opacity: x.enabled ? 1 : 0.5 }}>
-                  <td><strong style={{ fontWeight: 500 }}>{LABELS[x.key][0]}</strong><br /><small className="muted">{LABELS[x.key][1]}</small></td>
-                  <td><label className="nx-check"><input type="checkbox" checked={x.enabled} onChange={(e) => setP({ ...p, sections: p.sections.map((y) => (y.key === x.key ? { ...y, enabled: e.target.checked } : y)) })} /> Affichée</label></td>
-                  <td><Arrows i={i} n={p.sections.length} onMove={(d) => setP({ ...p, sections: move(p.sections, i, d) })} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div className="nx-grid" style={{ alignContent: "start" }}>
+    <div>
+      <div className="nx-grid" style={{ maxWidth: 640 }}>
         <section className="nx-panel">
           <header><span className="nx-label">Boutons d'achat</span></header>
           <div className="nx-card nx-grid">
@@ -71,6 +45,7 @@ export function ProductPageEditor({ storeSlug, initial }: { storeSlug: string; i
         <section className="nx-panel">
           <header><span className="nx-label">Garanties</span>{p.assure.length < 6 && <button type="button" className="nx-btn sm" onClick={() => setP({ ...p, assure: [...p.assure, { icon: "shield", text: "" }] })}><Icon name="plus" size={14} /> Ajouter</button>}</header>
           <div className="nx-card nx-grid">
+            <label className="nx-check"><input type="checkbox" checked={p.sections.some((x) => x.key === "assure" && x.enabled)} onChange={(e) => setP({ ...p, sections: p.sections.map((x) => (x.key === "assure" ? { ...x, enabled: e.target.checked } : x)) })} /> Afficher les garanties sous les boutons</label>
             <small className="muted"><code>{"{delai}"}</code> affiche le délai de livraison le plus court de vos villes. N'annoncez que ce que vous tenez réellement.</small>
             {p.assure.map((a, i) => (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 6, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid var(--nx-line)" }}>

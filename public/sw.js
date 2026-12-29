@@ -1,7 +1,7 @@
-// Service worker de l'outil Nerix Ecom : installation sur téléphone, page hors ligne, ouverture des notifications.
+// Service worker de l'outil C-com : installation sur téléphone, page hors ligne, ouverture des notifications.
 // Les pages et les données ne sont jamais mises en cache (toujours à jour, aucune donnée client stockée sur l'appareil).
-const CACHE = "nerix-shell-v1";
-const SHELL = ["/offline.html", "/icons/icon-192.png", "/nerix.png"];
+const CACHE = "ccom-shell-v1";
+const SHELL = ["/offline.html", "/icons/icon-192.png", "/logo.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -11,10 +11,10 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Navigation : réseau d'abord ; sans réseau, page « hors ligne ».
+// Navigation : réseau d'abord. Certains navigateurs intégrés refusent de rejouer la requête telle quelle : second essai par l'adresse avant la page « hors ligne ».
 self.addEventListener("fetch", (e) => {
-  if (e.request.mode !== "navigate") return;
-  e.respondWith(fetch(e.request).catch(() => caches.match("/offline.html")));
+  if (e.request.mode !== "navigate" || e.request.method !== "GET") return;
+  e.respondWith(fetch(e.request).catch(() => fetch(e.request.url, { credentials: "include", redirect: "manual" })).catch(() => caches.match("/offline.html")));
 });
 
 // Toucher une notification : ouvre (ou ramène) l'application sur la bonne page.

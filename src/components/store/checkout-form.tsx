@@ -7,14 +7,15 @@ import { displayPhone, feeText, isCmMobile, normalizeCmPhone, xaf } from "@/lib/
 import type { City } from "@/lib/types";
 import { useStore } from "./cart";
 import { placeOrder, saveCart } from "@/server/actions/shop";
+import { DealRow, PromoField, useDeal } from "./promo";
 import { slipKey } from "./slip";
 import { readSource } from "./source";
-import { PAY_LABEL, PAY_METHODS, type PayMethod } from "@/lib/payment";
+import { COUNTRIES, PAY_LABEL, PAY_METHODS, type PayMethod } from "@/lib/payment";
 import { track } from "./tracking";
 
 type Errors = Partial<Record<"firstName" | "lastName" | "phone" | "whatsapp" | "city" | "neighborhood", string>>;
 
-export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { cities: City[]; storeSlug: string; onlinePayments: boolean; direct?: { sku: string; qty: number } }) {
+export function CheckoutForm({ cities, storeSlug, countries, direct }: { cities: City[]; storeSlug: string; countries: string[]; direct?: { sku: string; qty: number } }) {
   const cart = useStore();
   const { base } = cart;
   const item = direct ? cart.find(direct.sku) : undefined;
@@ -33,10 +34,15 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
   const okPhone = normalizeCmPhone(phone);
   const city = cities.find((c) => c.id === cityId);
   const shipping = city?.fee ?? 0;
-  // Paiement : à la livraison par défaut ; en ligne (Mobile Money, carte) sur la page sécurisée KPay.
   const [method, setMethod] = useState<PayMethod>("cod");
+  const onlinePayments = countries.length > 0;
+  const [payCountry, setPayCountry] = useState(countries[0] ?? "CM");
   const [paying, setPaying] = useState<string | null>(null);
-  const total = subtotal + shipping;
+  const { deal, code } = useDeal(lines, city ? shipping : null);
+  // Total annoncé par le serveur quand le sien diffère (prix changé, promotion déjà utilisée) : c'est lui qui fait foi.
+  const [quote, setQuote] = useState<{ total: number; discount: number } | null>(null);
+  const discount = quote?.discount ?? deal?.amount ?? 0;
+  const total = quote?.total ?? subtotal + shipping - discount;
   const started = lines.length > 0;
   // Panier abandonné : la saisie est envoyée 2 s après la dernière frappe, une fois le numéro valide.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -86,21 +92,23 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
     setFormError("");
     if (method !== "cod") setPaying("Ouverture de la page de paiement sécurisée…");
     // Le serveur recalcule prix, stock, frais et total, attribue le numéro et lance le paiement en ligne si choisi.
+    clearTimeout(saveTimer.current);
     placeOrder(storeSlug, {
       idempotencyKey: idemKey, lines: lines.map((l) => ({ sku: l.sku, qty: l.qty })),
       firstName: get("firstName"), lastName: get("lastName"), phone: get("phone"), whatsapp: sameWa ? "" : get("whatsapp"), email: get("email"),
       cityId, neighborhood: get("neighborhood"), landmark: get("landmark"), note: get("note"),
-      payment: method, source: readSource(),
+      promo: code, seen: total, payment: method, payCountry, source: readSource(),
     }).then((r) => {
       if (!r.ok) {
         setBusy(false); setPaying(null); setFormError(r.error);
+        if (r.quote) setQuote(r.quote);
         if (r.field) document.getElementById(`co-${r.field}`)?.focus();
         return;
       }
       // Bordereau (sans téléphone ni email) lu par la page de confirmation, avec les montants calculés par le serveur.
       try {
         sessionStorage.setItem(slipKey(r.number), JSON.stringify({
-          store: r.storeName, number: r.number, placedAt: r.placedAt, paid: false, subtotal: r.subtotal, shipping: r.shipping,
+          store: r.storeName, number: r.number, placedAt: r.placedAt, paid: false, subtotal: r.subtotal, shipping: r.shipping, discount: r.discount,
           paymentLabel: r.payment.method === "cod" ? undefined : PAY_LABEL[r.payment.method],
           online: r.payment.method !== "cod", total: r.total, lines: r.lines, trackUrl: `${window.location.host}${base}/suivi-commande`,
         }));
@@ -122,7 +130,7 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
   return (
     <div className="sf-page">
       <div className="sf-wrap">
-        <h1 className="sf-h">Commande</h1>
+        <h1 className="sf-h sf-ct">Commande</h1>
         <form className="sf-checkout" onSubmit={(e) => { clearTimeout(saveTimer.current); submit(e); }} onChange={(e) => remember(e.currentTarget)} noValidate>
           <div style={{ display: "grid", gap: 20 }}>
             <section className="sf-panel sf-glass">
@@ -145,7 +153,7 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
               <h2>Livraison</h2>
               <label className="sf-field">
                 <span>Ville</span>
-                <select id="co-city" name="city" value={cityId} onChange={(e) => setCityId(e.target.value)} aria-invalid={!!errors.city} aria-describedby={errors.city ? "co-city-err" : undefined}>
+                <select id="co-city" name="city" value={cityId} onChange={(e) => { setCityId(e.target.value); setQuote(null); }} aria-invalid={!!errors.city} aria-describedby={errors.city ? "co-city-err" : undefined}>
                   <option value="">Choisir…</option>
                   {cities.map((c) => <option key={c.id} value={c.id}>{c.name} · {feeText(c.fee)}</option>)}
                 </select>
@@ -158,15 +166,20 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
             </section>
             <section className="sf-panel sf-glass">
               <h2>Paiement</h2>
-              {PAY_METHODS.map((m) => (
-                <label key={m.key} className="sf-option" aria-disabled={m.key !== "cod" && !onlinePayments}>
-                  <input type="radio" name="payment" value={m.key} checked={method === m.key} disabled={m.key !== "cod" && !onlinePayments} onChange={() => setMethod(m.key)} />
+              {PAY_METHODS.filter((m) => m.key === "cod" || onlinePayments).map((m) => (
+                <label key={m.key} className="sf-option">
+                  <input type="radio" name="payment" value={m.key} checked={method === m.key} onChange={() => setMethod(m.key)} />
                   <span style={{ flex: 1 }}>
                     <strong>{m.label}</strong>
-                    <br /><span className="sf-muted">{m.key !== "cod" && !onlinePayments ? "Bientôt disponible." : m.detail}</span>
+                    <br /><span className="sf-muted">{m.detail}</span>
                   </span>
                 </label>
               ))}
+              {method === "mobile_money" && countries.length > 1 && (
+                <label className="sf-field"><span>Pays de votre compte Mobile Money</span>
+                  <select value={payCountry} onChange={(e) => setPayCountry(e.target.value)}>{countries.map((c) => <option key={c} value={c}>{COUNTRIES[c]}</option>)}</select>
+                </label>
+              )}
             </section>
           </div>
           <aside className="sf-panel sf-glass" style={{ position: "sticky", top: 96 }}>
@@ -180,9 +193,11 @@ export function CheckoutForm({ cities, storeSlug, onlinePayments, direct }: { ci
             ))}
             <div className="sf-sum">
               <span>Sous-total</span><span className="sf-price">{xaf(subtotal)}</span>
+              {discount > 0 && <DealRow name={deal?.promo.name ?? ""} amount={discount} />}
               <span>Livraison</span><span className="sf-price">{city ? feeText(shipping) : "—"}</span>
               <span className="total">{method === "cod" ? "À payer à la livraison" : "Total à payer maintenant"}</span><span className="total sf-price">{xaf(total)}</span>
             </div>
+            <PromoField lines={lines} shipping={city ? shipping : null} onChange={() => { setQuote(null); setFormError(""); }} />
             <button className="sf-btn primary block" type="submit" disabled={busy}>{busy ? "Envoi…" : method === "cod" ? "Confirmer la commande" : `Payer ${xaf(total)}`} <Icon name={method === "cod" ? "check" : "lock"} size={16} /></button>
             {formError && <p role="alert" className="sf-error" style={{ fontSize: 14 }}>{formError}</p>}
             {paying && <p role="status" className="sf-panel" style={{ padding: 12, fontSize: 13.5, border: "1px dashed var(--line)" }}>{paying}</p>}

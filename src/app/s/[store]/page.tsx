@@ -1,8 +1,7 @@
 import { loadFront, type FrontParams } from "@/components/store/ctx";
-import { LiveSections } from "@/components/store/sections";
+import { Site } from "@/components/store/site";
 
 export default async function StoreHome({ params, searchParams }: FrontParams & { searchParams: Promise<{ apercu?: string }> }) {
-  const { store, data } = await loadFront(params);
-  const { apercu } = await searchParams;
-  return <LiveSections sections={store.sections} data={data} live={apercu === "1"} />;
+  const { store, base, data } = await loadFront(params);
+  return <Site sections={store.sections} data={data} base={base} live={(await searchParams).apercu === "1"} />;
 }

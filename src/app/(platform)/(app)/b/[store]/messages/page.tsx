@@ -2,14 +2,14 @@ import Link from "next/link";
 import { getMessages } from "@/server/repo";
 import { MessageDelete } from "@/components/platform/message-delete";
 import { MessageToggle } from "@/components/platform/message-toggle";
-import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
+import { openStore, type StoreParams } from "@/components/platform/store-ctx";
 import { Icon } from "@/components/ui/icons";
 import { dateTimeFr, displayPhone } from "@/lib/format";
 
 export const metadata = { title: "Messages" };
 
 export default async function Messages({ params }: StoreParams) {
-  const { store, base } = await loadStore(params);
+  const { store, base } = await openStore(params, "commandes");
   const messages = await getMessages(store);
   const list = messages.filter((m) => m.storeSlug === store.slug).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const open = list.filter((m) => !m.handled).length;

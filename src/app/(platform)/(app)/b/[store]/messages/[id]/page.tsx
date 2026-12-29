@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageToggle } from "@/components/platform/message-toggle";
-import { loadStore } from "@/components/platform/store-ctx";
+import { openStore } from "@/components/platform/store-ctx";
 import { Icon } from "@/components/ui/icons";
 import { dateTimeFr, displayPhone } from "@/lib/format";
 import { getMessages } from "@/server/repo";
@@ -10,7 +10,7 @@ export const metadata = { title: "Message" };
 
 /** Lecture d'un message de la page Contact, en entier, avec les actions de réponse. */
 export default async function MessageDetail({ params }: { params: Promise<{ store: string; id: string }> }) {
-  const { store, base } = await loadStore(params);
+  const { store, base } = await openStore(params, "commandes");
   const { id } = await params;
   const m = (await getMessages(store)).find((x) => x.id === id);
   if (!m) notFound();

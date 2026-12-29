@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addReview, deleteReview, uploadImage } from "@/server/actions/manage";
+import { addReview, deleteReview, publishReview, uploadImage } from "@/server/actions/manage";
 import { Icon } from "@/components/ui/icons";
 import { dateFr } from "@/lib/format";
 import type { Review } from "@/lib/types";
@@ -85,17 +85,18 @@ export function ReviewsAdmin({ storeSlug, initial, products }: { storeSlug: stri
         </form>
       </section>
       <section className="nx-panel">
-        <header><span className="nx-label">Avis publiés</span><span className="nx-pill off">{list.length}</span></header>
+        <header><span className="nx-label">Avis</span>{list.some((r) => !r.published) && <span className="nx-pill wait">{list.filter((r) => !r.published).length} à relire</span>}<span className="nx-pill off">{list.length}</span></header>
         <div className="nx-card" style={{ display: "grid", gap: 10 }}>
           {list.length === 0 && <p className="nx-empty">Aucun avis pour le moment. La section Avis reste masquée sur les fiches produit tant qu'elle est vide.</p>}
-          {list.map((r) => (
+          {[...list].sort((a, b) => Number(a.published) - Number(b.published)).map((r) => (
             <div key={r.id} style={{ display: "flex", gap: 12, border: "1px solid var(--nx-line)", borderRadius: 10, padding: 12 }}>
               {r.photo && <img src={r.photo} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }} />}
               <div style={{ minWidth: 0, flex: 1 }}>
-                <strong>{r.name}</strong> <span style={{ color: "#d6ad45" }}>{"★".repeat(r.rating)}</span>
+                <strong>{r.name}</strong> {!r.published && <span className="nx-pill wait">Non publié</span>} <span style={{ color: "#d6ad45" }}>{"★".repeat(r.rating)}</span>
                 <p style={{ margin: "4px 0" }}>{r.text}</p>
                 <small style={{ color: "var(--nx-muted)" }}>{name(r.productSlug)} · {r.city || "—"} · {r.source} · {dateFr(r.createdAt)}</small>
               </div>
+              <button type="button" className="nx-btn sm" disabled={pending} onClick={() => start(async () => { await publishReview(storeSlug, r.id, !r.published); router.refresh(); })}>{r.published ? "Masquer" : "Publier"}</button>
               <button type="button" className="nx-btn sm icon danger" aria-label="Retirer l'avis" onClick={() => start(async () => { await deleteReview(storeSlug, r.id); router.refresh(); })}><Icon name="trash" size={14} /></button>
             </div>
           ))}

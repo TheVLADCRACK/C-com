@@ -5,7 +5,7 @@ import { savePost } from "@/server/actions/settings";
 import { getPostBySlug } from "@/server/repo";
 
 export default async function ArticleEdit({ params }: { params: Promise<{ store: string; slug: string }> }) {
-  const { store, base, products } = await loadStore(params);
+  const { store, base, products } = await loadStore(params, "site");
   const { slug } = await params;
   const post = slug === "nouveau" ? null : await getPostBySlug(store.id, slug);
   if (slug !== "nouveau" && !post) notFound();
@@ -20,7 +20,7 @@ export default async function ArticleEdit({ params }: { params: Promise<{ store:
       side={
         <>
           <label className="nx-field"><span>Statut</span><select className="nx-select" name="status" defaultValue={post?.status ?? "draft"}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label>
-          <label className="nx-field"><span>Adresse</span><input className="nx-input mono" name="slug" defaultValue={post?.slug ?? ""} required pattern="[a-z0-9-]{2,60}" /></label>
+          <label className="nx-field"><span>Adresse</span><input className="nx-input mono" name="slug" defaultValue={post?.slug ?? ""} required pattern="[a-z0-9\-]{2,60}" /></label>
           <label className="nx-field"><span>Catégorie</span><input className="nx-input" name="category" defaultValue={post?.category ?? ""} maxLength={60} /></label>
           <label className="nx-field"><span>Résumé</span><textarea className="nx-textarea" name="excerpt" defaultValue={post?.excerpt ?? ""} maxLength={300} /></label>
           <label className="nx-field"><span>Produit cité (un seul)</span>

@@ -1,15 +1,16 @@
 "use server";
 // Paramètres, contenu et catalogue d'une boutique. Même règle que manage.ts : session + permission, Zod strict,
 // écriture filtrée par store_id, journal d'audit, rafraîchissement de l'outil et de la boutique publique.
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { one, q, tx } from "@/lib/db";
 import { normalizeCmPhone } from "@/lib/format";
 import { validIds } from "@/lib/pixels";
-import type { Section } from "@/lib/types";
-import { audit, requirePermission, type Staff } from "@/server/auth";
-import { DEFAULT_WA, getStore, type StoreFull } from "@/server/repo";
+import type { Permission } from "@/lib/access";
+import { audit, FRONT_TAG, requirePermission, type Staff } from "@/server/auth";
+import { DEFAULT_WA, getPages, getStore, type StoreFull } from "@/server/repo";
+import { reviewCount } from "@/server/sections";
 import type { ActionResult } from "./manage";
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -17,13 +18,13 @@ const text = (max: number) => z.string().trim().max(max);
 const slugRe = /^[a-z0-9-]{2,60}$/;
 const lines = (s: string, max = 40) => s.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, max);
 
-async function ctx(storeSlug: string, permission: string): Promise<{ staff: Staff; store: StoreFull }> {
-  const staff = await requirePermission(permission);
+async function ctx(storeSlug: string, permission: Permission): Promise<{ staff: Staff; store: StoreFull }> {
   const store = await getStore(z.string().regex(/^[a-z0-9-]{2,40}$/).parse(storeSlug));
   if (!store) throw new Error("Boutique introuvable");
+  const staff = await requirePermission(permission, store.id);
   return { staff, store };
 }
-const refresh = (slug: string) => { revalidatePath(`/b/${slug}`, "layout"); revalidatePath(`/s/${slug}`, "layout"); };
+const refresh = (slug: string) => { revalidatePath(`/b/${slug}`, "layout"); revalidatePath(`/s/${slug}`, "layout"); revalidateTag(FRONT_TAG, { expire: 0 }); };
 const get = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /* ───────────── Paramètres de la boutique ───────────── */
@@ -46,6 +47,10 @@ export async function saveStoreSettings(storeSlug: string, _: ActionResult | und
   const phone = v.phone ? normalizeCmPhone(v.phone) : "";
   const whatsapp = v.whatsapp ? normalizeCmPhone(v.whatsapp) : "";
   if (phone === null || whatsapp === null) return fail("Téléphone ou WhatsApp : numéro camerounais attendu.");
+  if (v.status === "active" && store.status !== "active") {
+    const left = reviewCount([...store.sections, ...(await getPages(store.id)).flatMap((p) => p.sections)]);
+    if (left) return fail(`Avant la mise en ligne, remplacez ou confirmez ${left} texte${left > 1 ? "s" : ""} d'exemple dans l'éditeur (accueil et pages).`);
+  }
   const wa = { confirm: v.waConfirm || DEFAULT_WA.confirm, ship: v.waShip || DEFAULT_WA.ship, delivered: v.waDelivered || DEFAULT_WA.delivered, cart: v.waCart || DEFAULT_WA.cart };
   const settings = { ...store.settings, eurRate: v.eurRate, taxRate: v.taxRate / 100, lowStock: v.lowStock, withdrawRate: v.withdrawRate / 100, stateTax: v.stateTax, cartDelay: v.cartDelay, wa, lists: { ...store.settings.lists, couriers: lines(v.couriers), chargeCategories: lines(v.chargeCategories) } };
   await q(`UPDATE ecom.stores SET name = $2, tagline = $3, status = $4, contact = $5, social = $6, settings = $7 WHERE id = $1`, [
@@ -83,37 +88,6 @@ export async function savePixels(storeSlug: string, input: z.input<typeof Pixels
   return { ok: true, message: "Pixels enregistrés : ils se chargent après l'accord du visiteur." };
 }
 
-/* ───────────── Éditeur (sections + thème) ───────────── */
-
-const str = (max: number) => z.string().max(max);
-const href = z.string().max(200).regex(/^(\/[\w\-/?=&.#%]*)?$/, "lien interne commençant par /");
-const SectionIn: z.ZodType<Section> = z.discriminatedUnion("type", [
-  z.object({ id: str(40), type: z.literal("hero"), enabled: z.boolean(), eyebrow: str(80), title: str(120), text: str(400), ctaLabel: str(40), ctaHref: href, secondaryLabel: str(40), secondaryHref: href, productSlug: str(80) }).strict(),
-  z.object({ id: str(40), type: z.literal("trust"), enabled: z.boolean(), items: z.array(str(80)).max(6) }).strict(),
-  z.object({ id: str(40), type: z.literal("categories"), enabled: z.boolean(), title: str(120) }).strict(),
-  z.object({ id: str(40), type: z.literal("products"), enabled: z.boolean(), title: str(120), tabs: z.boolean(), limit: z.number().int().min(1).max(24) }).strict(),
-  z.object({ id: str(40), type: z.literal("banner"), enabled: z.boolean(), title: str(120), text: str(400), ctaLabel: str(40), ctaHref: href }).strict(),
-  z.object({ id: str(40), type: z.literal("posts"), enabled: z.boolean(), title: str(120) }).strict(),
-  z.object({ id: str(40), type: z.literal("newsletter"), enabled: z.boolean(), title: str(120), text: str(400) }).strict(),
-  z.object({ id: str(40), type: z.literal("featured"), enabled: z.boolean(), title: str(120), text: str(400), productSlug: str(80) }).strict(),
-  z.object({ id: str(40), type: z.literal("imageText"), enabled: z.boolean(), title: str(120), text: str(600), productSlug: str(80), ctaLabel: str(40), ctaHref: href, reverse: z.boolean() }).strict(),
-  z.object({ id: str(40), type: z.literal("richtext"), enabled: z.boolean(), title: str(120), text: str(1200) }).strict(),
-  z.object({ id: str(40), type: z.literal("faq"), enabled: z.boolean(), title: str(120), items: z.array(z.object({ q: str(200), a: str(800) }).strict()).max(12) }).strict(),
-]);
-const color = z.string().regex(/^#[0-9a-f]{6}$/i);
-const ThemeIn = z.object({ colors: z.object({ ink: color, bg: color, accent: color, accentDeep: color, accentSoft: color, night: color, onNight: color }).strict(), headingFont: z.enum(["serif", "sans"]) }).strict();
-
-export async function publishStore(storeSlug: string, input: { sections: unknown; theme: unknown }): Promise<ActionResult> {
-  const { staff, store } = await ctx(storeSlug, "content.publish");
-  const sections = z.array(SectionIn).max(30).safeParse(input.sections);
-  const theme = ThemeIn.safeParse(input.theme);
-  if (!sections.success || !theme.success) return fail("Une section contient une valeur invalide (les liens doivent commencer par /).");
-  await q("UPDATE ecom.stores SET sections = $2, theme = $3 WHERE id = $1", [store.id, JSON.stringify(sections.data), theme.data]);
-  await audit(staff, store.id, "Boutique publiée (éditeur)", store.slug, { sections: sections.data.length });
-  refresh(store.slug);
-  return { ok: true, message: "Modifications publiées." };
-}
-
 /* ───────────── Livraison (villes) ───────────── */
 
 const CityIn = z.object({ id: z.uuid().or(z.literal("")), name: text(60).min(2), fee: z.coerce.number().int().min(0).max(100_000), etaMin: z.coerce.number().int().min(10).max(20_160), etaMax: z.coerce.number().int().min(10).max(20_160), active: z.boolean(), neighborhoods: z.string().max(6000) }).strict();
@@ -124,6 +98,7 @@ export async function saveCity(storeSlug: string, _: ActionResult | undefined, f
   if (!d.success) return fail("Ville, frais et délais (en minutes) obligatoires.");
   const v = d.data;
   if (v.etaMax < v.etaMin) return fail("Le délai maximum doit être après le minimum.");
+  if (await one("SELECT 1 FROM ecom.cities WHERE store_id = $1 AND lower(name) = lower($2) AND id::text <> $3", [store.id, v.name, v.id])) return fail("Cette ville existe déjà.");
   const quarters = lines(v.neighborhoods, 200);
   if (v.id) await q("UPDATE ecom.cities SET name = $3, fee = $4, eta_min = $5, eta_max = $6, active = $7, neighborhoods = $8 WHERE store_id = $1 AND id = $2", [store.id, v.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters]);
   else await q("INSERT INTO ecom.cities (store_id, name, fee, eta_min, eta_max, active, neighborhoods, position) VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT coalesce(max(position),0)+1 FROM ecom.cities WHERE store_id = $1))", [store.id, v.name, v.fee, v.etaMin, v.etaMax, v.active, quarters]);
@@ -232,42 +207,17 @@ export async function savePost(storeSlug: string, currentSlug: string, _: Action
   return { ok: true, message: v.status === "published" ? "Article publié." : "Brouillon enregistré." };
 }
 
-const PageIn = z.object({ title: text(120).min(2), body: z.string().max(60_000).min(5) }).strict();
+const PageIn = z.object({ title: text(120).min(2), body: z.string().max(60_000) }).strict();
 
 export async function savePage(storeSlug: string, pageSlug: string, _: ActionResult | undefined, f: FormData): Promise<ActionResult> {
   const { staff, store } = await ctx(storeSlug, "content.publish");
   const d = PageIn.safeParse({ title: get(f, "title"), body: get(f, "body") });
-  if (!d.success) return fail("Titre et texte obligatoires.");
+  if (!d.success) return fail("Titre obligatoire.");
   const r = await q("UPDATE ecom.pages SET title = $3, body_md = $4 WHERE store_id = $1 AND slug = $2 RETURNING slug", [store.id, pageSlug, d.data.title, d.data.body]);
   if (!r.length) return fail("Page introuvable.");
   await audit(staff, store.id, "Page modifiée", pageSlug);
   refresh(store.slug);
   return { ok: true, message: "Page publiée." };
-}
-
-/* ───────────── Nouvelle boutique ───────────── */
-
-const PRESETS: Record<string, { ink: string; bg: string; accent: string; accentDeep: string; accentSoft: string; night: string; onNight: string }> = {
-  or: { ink: "#121211", bg: "#ffffff", accent: "#d6ad45", accentDeep: "#8a6a1f", accentSoft: "#f1d27c", night: "#0c0c0c", onNight: "#f5f3ee" },
-  bleu: { ink: "#0f172a", bg: "#ffffff", accent: "#3b5bdb", accentDeep: "#1e3a8a", accentSoft: "#a5b4fc", night: "#0b1020", onNight: "#eef2ff" },
-  vert: { ink: "#10201a", bg: "#ffffff", accent: "#2f9e6a", accentDeep: "#166534", accentSoft: "#9be7c1", night: "#0b1712", onNight: "#ecfdf5" },
-};
-const NewStore = z.object({ name: text(60).min(2), slug: z.string().regex(/^[a-z0-9-]{2,40}$/).refine((s) => !["app", "www", "admin", "api"].includes(s)), theme: z.enum(["or", "bleu", "vert"]) }).strict();
-
-export async function createStore(_: ActionResult | undefined, f: FormData): Promise<ActionResult> {
-  const staff = await requirePermission("stores.create");
-  const d = NewStore.safeParse({ name: get(f, "name"), slug: get(f, "slug").toLowerCase(), theme: get(f, "theme") || "or" });
-  if (!d.success) return fail("Nom et sous-domaine (minuscules, chiffres, tirets) obligatoires.");
-  if (await one("SELECT 1 FROM ecom.stores WHERE slug = $1", [d.data.slug])) return fail("Ce sous-domaine est déjà pris.");
-  const sections = [
-    { id: "s1", type: "hero", enabled: true, eyebrow: "", title: d.data.name, text: "", ctaLabel: "Voir la boutique", ctaHref: "/shop", secondaryLabel: "", secondaryHref: "", productSlug: "" },
-    { id: "s2", type: "products", enabled: true, title: "Nos produits", tabs: false, limit: 8 },
-  ];
-  const s = await one<{ id: string }>("INSERT INTO ecom.stores (slug, name, status, logo, favicon, theme, sections, settings) VALUES ($1,$2,'draft','/nerix-64.png','/nerix-64.png',$3,$4,$5) RETURNING id",
-    [d.data.slug, d.data.name, { colors: PRESETS[d.data.theme], headingFont: "serif" }, JSON.stringify(sections), { eurRate: 656, taxRate: 0.25, lowStock: 5, lists: {} }]);
-  await q("INSERT INTO ecom.categories (store_id, slug, path, name) VALUES ($1,'general','general','Général')", [s!.id]);
-  await audit(staff, s!.id, "Boutique créée", d.data.slug);
-  redirect(`/b/${d.data.slug}/parametres`);
 }
 
 /* ───────────── Catégories ───────────── */
@@ -318,7 +268,7 @@ export async function moveCategory(storeSlug: string, path: string, dir: "up" | 
       `SELECT id, position FROM ecom.categories WHERE store_id = $1 AND parent_path IS NOT DISTINCT FROM $2 AND position ${dir === "up" ? "<" : ">"} $3 ORDER BY position ${dir === "up" ? "DESC" : "ASC"} LIMIT 1 FOR UPDATE`,
       [store.id, me.parent_path, me.position]);
     if (!other) return;
-    await t.q("UPDATE ecom.categories SET position = CASE id WHEN $2 THEN $3 ELSE $4 END WHERE store_id = $1 AND id IN ($2, $5)", [store.id, me.id, other.position, me.position, other.id]);
+    await t.q("UPDATE ecom.categories SET position = CASE id WHEN $2 THEN $3::int ELSE $4::int END WHERE store_id = $1 AND id IN ($2, $5)", [store.id, me.id, other.position, me.position, other.id]);
   });
   refresh(store.slug);
 }

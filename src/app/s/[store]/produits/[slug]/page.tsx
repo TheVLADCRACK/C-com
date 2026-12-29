@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { BuyBox, Gallery } from "@/components/store/buy-box";
 import { Carousel } from "@/components/store/carousel";
 import { loadFront } from "@/components/store/ctx";
-import { getReviews } from "@/server/repo";
+import { frontPage, frontReviews } from "@/server/front";
 import { ProductCard } from "@/components/store/product-card";
+import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { etaText, xaf } from "@/lib/format";
+import { defaultSections } from "@/lib/templates";
 import type { City, ProductPageKey } from "@/lib/types";
 
-type P = { params: Promise<{ store: string; slug: string }> };
+type P = { params: Promise<{ store: string; slug: string }>; searchParams: Promise<Live> };
 
 async function load(params: P["params"]) {
   const ctx = await loadFront(params);
@@ -21,7 +22,7 @@ async function load(params: P["params"]) {
   return { ...ctx, p };
 }
 
-export async function generateMetadata({ params }: P): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<P, "params">): Promise<Metadata> {
   const { p, base } = await load(params);
   return { title: p.seoTitle, description: p.seoDescription, alternates: { canonical: `${base}/produits/${p.slug}` }, openGraph: { title: p.seoTitle, description: p.seoDescription, images: p.images[0] ? [p.images[0].src] : [] } };
 }
@@ -40,8 +41,8 @@ function shipNote(cities: City[]): string {
   return `${fees} · ${etaText(best[0]!.etaMin, best[0]!.etaMax)}${best.length < cities.length ? ` à ${best.map((c) => c.name).join(", ")}` : ""}${rest}`;
 }
 
-export default async function ProductPage({ params }: P) {
-  const { store, base, data, p, cities } = await load(params);
+export default async function ProductPage({ params, searchParams }: P) {
+  const { p, ...ctx } = await load(params), { store, base, data, cities } = ctx;
   const tpl = store.settings.productPage;
   const cat = data.categories.find((c) => c.path === p.categoryPath);
   const shown = p.body.filter((b) => !b.hidden);
@@ -50,6 +51,7 @@ export default async function ProductPage({ params }: P) {
   const fastest = [...cities].sort((a, b) => a.etaMax - b.etaMax)[0];
   const delai = fastest ? etaText(fastest.etaMin, fastest.etaMax) : "";
   const others = data.products.filter((x) => x.slug !== p.slug);
+  const layout = (await frontPage(store.id, "_produit"))?.sections ?? defaultSections("_produit", tpl);
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -67,14 +69,14 @@ export default async function ProductPage({ params }: P) {
       itemListElement: [{ name: "Accueil", path: "/" }, { name: "Shop", path: "/shop" }, ...(cat ? [{ name: cat.name, path: `/shop?categorie=${cat.path}` }] : []), { name: p.name, path: `/produits/${p.slug}` }]
         .map((x, i) => ({ "@type": "ListItem", position: i + 1, name: x.name, item: `${base}${x.path}` })),
     },
-    ...(faq?.type === "faq" && tpl.sections.some((x) => x.key === "faq" && x.enabled) ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []),
+    ...(faq?.type === "faq" && layout.some((x) => x.type === "core" && x.part === "faq" && x.enabled) ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []),
   ];
   const [title, ...rest] = p.name.split(",");
   const only = p.variants.length === 1 && p.variants[0]!.title !== "Standard" ? p.variants[0]!.title : "";
   const subtitle = rest.join(",").trim() || [cat?.name, only].filter(Boolean).join(" · ");
   const creatives = p.images.filter((i) => i.kind === "creative");
-  const reviews = (await getReviews(store)).filter((r) => r.productSlug === p.slug && r.published && r.consent);
-  const section = (k: ProductPageKey) => {
+  const reviews = (await frontReviews(store)).filter((r) => r.productSlug === p.slug);
+  const section = (k: Exclude<ProductPageKey, "assure">) => {
     switch (k) {
       case "benefits":
         return benefits?.type === "benefits" ? (
@@ -84,7 +86,7 @@ export default async function ProductPage({ params }: P) {
           </section>
         ) : null;
       case "blocks":
-        return <>{shown.map((b, i) => b.type === "text" ? (
+        return shown.some((b) => b.type !== "benefits" && b.type !== "faq") ? <>{shown.map((b, i) => b.type === "text" ? (
           <section className="sf-block" key={i}>{b.title && <h2>{b.title}</h2>}<p className="sf-muted" style={{ whiteSpace: "pre-line", maxWidth: "70ch" }}>{b.body}</p></section>
         ) : b.type === "imageText" ? (
           <section className="sf-block" key={i}>
@@ -95,7 +97,7 @@ export default async function ProductPage({ params }: P) {
           </section>
         ) : b.type === "safety" ? (
           <section className="sf-block" key={i}><h2>Précautions</h2><ul className="sf-muted" style={{ paddingLeft: 18, display: "grid", gap: 6, maxWidth: "70ch" }}>{b.items.map((x) => <li key={x}>{x}</li>)}</ul></section>
-        ) : null)}</>;
+        ) : null)}</> : null;
       case "howto":
         return creatives.length > 0 ? (
           <section className="sf-block">
@@ -128,19 +130,17 @@ export default async function ProductPage({ params }: P) {
         ) : null;
       case "related":
         return others.length > 0 ? <Carousel title="Produits similaires">{others.map((x) => <ProductCard key={x.slug} p={x} />)}</Carousel> : null;
-      default:
-        return null;
     }
   };
 
-  return (
-    <div className="sf-wrap sf-pdp-pad">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+  const buy = (
+    <div className="sf-wrap">
       <div className="sf-pdp">
         <Gallery images={p.images} />
         <div className="sf-buy">
-          <h1 style={{ textTransform: "uppercase" }}>{title}</h1>
+          <h1>{title}</h1>
           {subtitle && <p className="sub">{subtitle}</p>}
+          {p.short && <p className="sf-muted">{p.short}</p>}
           <BuyBox p={p} cart={tpl.addToCart} direct={tpl.buyNow} shipNote={shipNote(cities)} />
           {tpl.sections.some((x) => x.key === "assure" && x.enabled) && tpl.assure.length > 0 && (
             <div className="sf-assure sf-glass">
@@ -149,8 +149,14 @@ export default async function ProductPage({ params }: P) {
           )}
         </div>
       </div>
-
-      {tpl.sections.filter((x) => x.enabled).map(({ key }) => <Fragment key={key}>{section(key)}</Fragment>)}
+    </div>
+  );
+  const parts = Object.fromEntries((["benefits", "blocks", "howto", "reviews", "faq", "related"] as const).map((k) => { const x = section(k); return [k, x && <div className="sf-wrap">{x}</div>]; }));
+  const tokens = { titre: title!, categorie: cat?.name ?? "", prix: xaf(Math.min(...p.variants.map((v) => v.price))), chemin: cat?.path ?? "" };
+  return (
+    <div className="sf-pdp-pad">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <TemplatePage slug="_produit" {...ctx} data={{ ...data, current: p.slug, tokens }} live={(await searchParams).apercu === "1"} parts={{ achat: buy, ...parts }} />
     </div>
   );
 }

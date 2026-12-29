@@ -1,4 +1,4 @@
-# Classeur ERP → Nerix Ecom
+# Classeur ERP → C-com
 
 Source : `NERIX_ERP_E-com.xlsx` (classeur du propriétaire). L'application doit le remplacer entièrement. Ce document décrit son fonctionnement, ce qui en est extrait, et où chaque donnée vit dans l'application.
 

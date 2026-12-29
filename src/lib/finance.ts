@@ -1,6 +1,7 @@
 // Gestion de la boutique (reprise du classeur ERP) : coût de revient, publicité, charges, pertes, compte de résultat.
 // Logique pure, sans base : la même fonction sert au tableau de bord, à la comptabilité et aux tests.
-import type { Order } from "./types";
+import type { Order, OrderLine } from "./types";
+import { todayDouala } from "./format";
 
 export type Lot = { id: string; product: string; skus: string[]; date: string; quantity: number; unitPrice: number; fees: { transport: number; customs: number; shipping: number; packaging: number; bank: number; other: number }; supplier: string };
 /** spend = budget total (initial + ajouts) ; budgetAdds = ajouts datés, dans la devise de la campagne. */
@@ -21,6 +22,29 @@ export const unitCost = (l: Lot) => (l.quantity > 0 ? (l.quantity * l.unitPrice 
 /** Lot de référence d'un article : le plus récent pour ce SKU ou ce nom de produit. */
 export function lotFor(books: Books, sku: string, name = ""): Lot | undefined {
   return books.lots.filter((l) => l.skus.includes(sku) || l.product === name).sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+/**
+ * Coût de chaque sortie de stock (ligne livrée ou perte) et reste de chaque lot, premier entré premier sorti :
+ * un nouvel achat plus cher ne change donc jamais le résultat d'un mois passé. Vendu au-delà du stock : coût du dernier lot.
+ */
+export function stockBook(orders: Order[], books: Books): { cost: Map<OrderLine | Loss, number>; left: Map<string, number> } {
+  const left = new Map(books.lots.map((l) => [l.id, l.quantity])), cost = new Map<OrderLine | Loss, number>();
+  const lots = [...books.lots].sort((a, b) => a.date.localeCompare(b.date));
+  const outs = [
+    ...orders.filter((o) => o.status === "completed").flatMap((o) => o.lines.map((l) => ({ at: o.deliveredAt ?? o.placedAt, out: l as OrderLine | Loss, sku: l.sku, name: l.name }))),
+    ...books.losses.map((l) => ({ at: l.date, out: l as OrderLine | Loss, sku: "", name: l.product })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  for (const { out, sku, name } of outs) {
+    const products = new Set(lots.filter((l) => l.skus.includes(sku) || l.product === name).map((l) => l.product)), mine = lots.filter((l) => products.has(l.product));
+    let need = out.quantity, sum = 0;
+    mine.forEach((l, i) => {
+      const has = left.get(l.id)!, take = i === mine.length - 1 ? need : Math.min(need, Math.max(0, has));
+      left.set(l.id, has - take); need -= take; sum += take * unitCost(l);
+    });
+    cost.set(out, sum);
+  }
+  return { cost, left };
 }
 
 /** Dépense publicitaire en FCFA. */
@@ -52,14 +76,15 @@ export type Pnl = {
  * charges hors « inclus dans le coût de revient » ; frais de retrait (1 %) sur tout l'encaissé, quel que soit le moyen de paiement ;
  * impôts = impôt sur le bénéfice positif + taxe de l'État fixe par commande payée.
  */
-export function pnl(orders: Order[], books: Books, from: string, to: string): Pnl {
+export function pnl(orders: Order[], books: Books, from: string, to: string, book = stockBook(orders, books)): Pnl {
   const done = orders.filter((o) => o.status === "completed" && inRange(o.deliveredAt ?? o.placedAt, from, to));
   const revenue = done.reduce((s, o) => s + o.total, 0);
-  const cogs = done.reduce((s, o) => s + o.lines.reduce((x, l) => x + l.quantity * (lotFor(books, l.sku, l.name) ? unitCost(lotFor(books, l.sku, l.name)!) : 0), 0), 0);
-  const delivery = done.reduce((s, o) => s + (o.courierFee ?? 0), 0);
+  const cogs = done.reduce((s, o) => s + o.lines.reduce((x, l) => x + (book.cost.get(l) ?? 0), 0), 0);
+  // Un retour ne rembourse pas la course : le livreur reste payé.
+  const delivery = orders.filter((o) => (o.status === "completed" || o.status === "returned") && inRange(o.deliveredAt ?? o.placedAt, from, to)).reduce((s, o) => s + (o.courierFee ?? 0), 0);
   const ads = books.campaigns.reduce((s, c) => s + adsBetween(c, from, to), 0);
   const charges = expandCharges(books.charges, to).filter((c) => !c.includedInProductCost && inRange(c.date, from, to)).reduce((s, c) => s + c.amount, 0);
-  const losses = books.losses.filter((l) => inRange(l.date, from, to)).reduce((s, l) => s + l.quantity * (books.lots.find((x) => x.product === l.product) ? unitCost(books.lots.find((x) => x.product === l.product)!) : 0), 0);
+  const losses = books.losses.filter((l) => inRange(l.date, from, to)).reduce((s, l) => s + (book.cost.get(l) ?? 0), 0);
   const gross = revenue - cogs;
   const withdraw = revenue * books.withdrawRate;
   const ebt = gross - delivery - ads - charges - losses - withdraw;
@@ -79,9 +104,9 @@ export const MONTHS_FR = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
 const pad = (n: number) => String(n).padStart(2, "0");
 export const monthRange = (y: number, m: number) => [`${y}-${pad(m + 1)}-01`, m === 11 ? `${y + 1}-01-01` : `${y}-${pad(m + 2)}-01`] as const;
 export const yearRange = (y: number) => [`${y}-01-01`, `${y + 1}-01-01`] as const;
-export const monthly = (orders: Order[], books: Books, y: number) => MONTHS_FR.map((label, m) => ({ label, ...pnl(orders, books, ...monthRange(y, m)) }));
+export const monthly = (orders: Order[], books: Books, y: number, book = stockBook(orders, books)) => MONTHS_FR.map((label, m) => ({ label, ...pnl(orders, books, ...monthRange(y, m), book) }));
 
-/** Stock restant d'un lot = quantité achetée − livrées − pertes (règle du classeur, pertes déduites). */
+/** Stock restant du produit d'un lot = quantité achetée − livrées − pertes (règle du classeur, pertes déduites). */
 export function stockLeft(orders: Order[], books: Books, lot: Lot): number {
   const sold = orders.filter((o) => o.status === "completed").reduce((s, o) => s + o.lines.filter((l) => lot.skus.includes(l.sku) || l.name === lot.product).reduce((x, l) => x + l.quantity, 0), 0);
   const lost = books.losses.filter((l) => l.product === lot.product).reduce((s, l) => s + l.quantity, 0);
@@ -118,7 +143,7 @@ const endOf = (c: Campaign, today: string) => new Date(t(c.end ?? today) + DAY).
  * sinon les commandes sans code passées pendant sa période (début → fin, ou aujourd'hui si elle tourne encore). Quand plusieurs
  * campagnes tournent en même temps, une commande va à la plus récemment lancée : elle n'est jamais comptée deux fois.
  */
-export function campaignResults(c: Campaign, orders: Order[], today = new Date().toISOString().slice(0, 10), all: Campaign[] = [c]) {
+export function campaignResults(c: Campaign, orders: Order[], today = todayDouala(), all: Campaign[] = [c]) {
   const byCode = c.code ? orders.filter((o) => o.source?.campaign === c.code) : [];
   if (!byCode.length && (c.orders || c.revenue)) return { mode: "manual" as const, orders: c.orders, delivered: c.deliveredOrders, revenue: c.revenue };
   const codes = new Set(all.map((x) => x.code).filter(Boolean));
@@ -147,8 +172,8 @@ export function remittances(orders: Order[], self = "Moi") {
 
 /** Jours de stock restants au rythme des ventes livrées des `days` derniers jours (null si aucune vente). */
 export function daysOfStock(orders: Order[], lot: Lot, left: number, today: string, days = 30): number | null {
-  const from = new Date(t(today) - days * DAY).toISOString().slice(0, 10);
-  const sold = orders.filter((o) => o.status === "completed" && inRange(o.deliveredAt ?? o.placedAt, from, today))
+  const iso = (n: number) => new Date(t(today) + n * DAY).toISOString().slice(0, 10), from = iso(1 - days), to = iso(1); // aujourd'hui compris
+  const sold = orders.filter((o) => o.status === "completed" && inRange(o.deliveredAt ?? o.placedAt, from, to))
     .reduce((s, o) => s + o.lines.filter((l) => lot.skus.includes(l.sku) || l.name === lot.product).reduce((x, l) => x + l.quantity, 0), 0);
   return sold ? Math.floor(left / (sold / days)) : null;
 }

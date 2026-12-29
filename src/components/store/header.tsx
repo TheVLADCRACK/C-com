@@ -1,25 +1,26 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { useStore } from "./cart";
+import { Marquee } from "./marquee";
+import { ShopStyleCtx, useStore } from "./cart";
 
 export function StoreHeader({ name, logo }: { name: string; logo: string }) {
   const { base, count } = useStore();
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const links: { href: string; label: string; icon: IconName }[] = [
-    { href: `${base}/`, label: "Accueil", icon: "store" },
-    { href: `${base}/shop`, label: "Shop", icon: "box" },
-    { href: `${base}/blog`, label: "Blog", icon: "pen" },
-  ];
+  const { menu, announce, announceHref, announceMove } = useContext(ShopStyleCtx);
+  const links: { href: string; label: string; icon: IconName }[] = menu?.length
+    ? menu.map((l) => ({ href: l.href.startsWith("/") ? `${base}${l.href}` : l.href, label: l.label, icon: "chevronRight" }))
+    : [{ href: `${base}/`, label: "Accueil", icon: "store" }, { href: `${base}/shop`, label: "Shop", icon: "box" }, { href: `${base}/blog`, label: "Blog", icon: "pen" }];
   const active = (href: string) => (href.endsWith("/") ? path === href || path === href.slice(0, -1) : path.startsWith(href));
-  return (
+  return (<>
+    {announce && (announceMove ? <Marquee className="sf-announce" speed="normal" items={announce.split("|").map((x) => x.trim()).filter(Boolean).map((x) => (announceHref ? <Link key={x} href={`${base}${announceHref}`}>{x}</Link> : <span key={x}>{x}</span>))} /> : announceHref ? <Link className="sf-announce" href={`${base}${announceHref}`}>{announce}</Link> : <p className="sf-announce">{announce}</p>)}
     <header className="sf-header">
       <div className="sf-wrap">
         <div className="sf-nav sf-glass">
-          <Link href={`${base}/`} className="sf-logo"><img src={logo} alt="" width={30} height={30} /> {name}</Link>
+          <Link href={`${base}/`} className="sf-logo">{logo && logo !== "/logo.svg" && <img src={logo} alt="" width={30} height={30} />} {name}</Link>
           <nav className="links" aria-label="Navigation principale">
             {links.map((l) => <Link key={l.href} href={l.href} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}
           </nav>
@@ -42,5 +43,5 @@ export function StoreHeader({ name, logo }: { name: string; logo: string }) {
         )}
       </div>
     </header>
-  );
+  </>);
 }

@@ -13,3 +13,6 @@ dossier sans titre/
 
 # Données réelles extraites du classeur ERP (données personnelles)
 data-private/
+
+# Archive d'origine : son contenu est dans vendor/tabula-ecommerce
+/tabula-ecommerce.zip

@@ -1,0 +1,18 @@
+# Design
+
+Sobre et chaud, dans l'esprit d'Apple, de Shopify et de nerix.site. Ni bleu électrique, ni dégradé, ni effet « tech ».
+
+## Outil
+
+- **Couleurs** (variables dans `src/styles/platform.css`) : fond porcelaine `#f6f3f5`, encre `#121214`, cartes blanches. L'encre est l'accent : une seule action pleine par écran. Vert, ambre et rouge, assourdis, sont réservés aux états.
+- **Clair et sombre** : suit l'appareil par défaut. Chacun choisit dans Paramètres › Apparence ou avec le bouton de la barre du haut ; le choix reste sur l'appareil (cookie `nx-theme`). Chaque couleur est déclarée une fois avec `light-dark(clair, sombre)`.
+- **Son** : une caisse enregistreuse pour toute nouvelle notification, synthétisée dans `src/lib/cash.ts`. Il se coupe dans la cloche.
+- **Typographie** : Plus Jakarta Sans, graisses 400 à 600, titres serrés. Chiffres à chasse fixe, alignés à droite. Libellés en casse de phrase.
+- **Formes** : cartes à 18 px, boutons en pilule, filet fin et ombres légères. Jamais un cadre dans un cadre.
+- **États** : squelette pendant le chargement, une phrase utile quand une liste est vide, suppression à l'écart avec confirmation.
+- **Icônes** : Lucide. Ajouter un nom dans `scripts/lucide.mjs`, puis le relancer ; rien n'est chargé depuis l'extérieur.
+- **Logo** : `public/logo.svg`, un « C » plié, d'une seule encre, qui s'inverse en sombre. Icônes d'application dans `public/icons/`.
+
+## Boutiques
+
+Chaque boutique a son style : 14 palettes sourdes ou couleurs libres, ambiance claire, contrastée ou sombre, titres modernes ou classiques, angles droits, doux ou ronds. Le tout se règle dans l'éditeur, onglet Style (`src/lib/tabula.ts`).

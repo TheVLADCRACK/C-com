@@ -2,12 +2,13 @@ import { ActionForm } from "@/components/platform/action-form";
 import { LogoUpload } from "@/components/platform/image-upload";
 import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
 import { displayPhone } from "@/lib/format";
+import { storeHost } from "@/lib/site";
 import { saveStoreSettings } from "@/server/actions/settings";
 
 export const metadata = { title: "Paramètres de la boutique" };
 
 export default async function StoreSettings({ params }: StoreParams) {
-  const { store, books, lists } = await loadStore(params);
+  const { store, books, lists } = await loadStore(params, "reglages");
   const c = store.contact;
   return (
     <>
@@ -20,7 +21,7 @@ export default async function StoreSettings({ params }: StoreParams) {
               <label className="nx-field"><span>Nom de la boutique</span><input className="nx-input" name="name" defaultValue={store.name} required maxLength={60} /></label>
               <label className="nx-field"><span>Slogan</span><input className="nx-input" name="tagline" defaultValue={store.tagline} maxLength={120} /></label>
               <label className="nx-field"><span>Statut</span><select className="nx-select" name="status" defaultValue={store.status}><option value="active">En ligne</option><option value="draft">Brouillon (invisible au public)</option></select></label>
-              <div className="nx-field"><span>Adresse</span><span className="mono" style={{ color: "var(--nx-blue)" }}>{store.slug}.ecom.nerix.site</span></div>
+              <div className="nx-field"><span>Adresse</span><span className="mono" style={{ color: "var(--nx-accent)" }}>{storeHost(store.slug)}</span></div>
             </div>
           </section>
           <section className="nx-panel">

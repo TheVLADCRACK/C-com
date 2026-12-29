@@ -2,20 +2,18 @@ import { ChargeForm, LossForm } from "@/components/platform/books-forms";
 import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
 import { fcfa, Kpi, PeriodPicker } from "@/components/platform/ui";
 import { dateFr, nf } from "@/lib/format";
-import { expandCharges, unitCost } from "@/lib/finance";
+import { expandCharges, stockBook } from "@/lib/finance";
 import { readPeriod } from "@/lib/period";
 
 export const metadata = { title: "Dépenses et pertes" };
 
 export default async function Expenses({ params, searchParams }: StoreParams & { searchParams: Promise<{ periode?: string }> }) {
-  const { store, base, books, lists } = await loadStore(params);
+  const { store, base, orders, books, lists } = await loadStore(params, "compta");
   const p = readPeriod((await searchParams).periode);
   const inP = (d: string) => d >= p.from && d < p.to;
   const charges = expandCharges(books.charges, p.to).filter((c) => inP(c.date)).sort((a, b) => b.date.localeCompare(a.date));
-  const losses = books.losses.filter((l) => inP(l.date)).map((l) => {
-    const lot = books.lots.find((x) => x.product === l.product);
-    return { ...l, value: lot ? l.quantity * unitCost(lot) : 0 };
-  });
+  const { cost: out } = stockBook(orders, books);
+  const losses = books.losses.filter((l) => inP(l.date)).map((l) => ({ ...l, value: out.get(l) ?? 0 }));
   const counted = charges.filter((c) => !c.includedInProductCost);
   const byCat = new Map<string, number>();
   for (const c of counted) byCat.set(c.category, (byCat.get(c.category) ?? 0) + c.amount);
@@ -32,7 +30,7 @@ export default async function Expenses({ params, searchParams }: StoreParams & {
         <Kpi label="Pertes" value={nf(Math.round(lossTotal))} unit="FCFA" delta={`${losses.reduce((s, l) => s + l.quantity, 0)} unités au coût de revient`} />
         <Kpi label="Total déduit" value={nf(Math.round(total + lossTotal))} unit="FCFA" delta="Charges + pertes" />
       </div>
-      <div className="nx-grid half">
+      <div className="nx-grid">
         <section className="nx-panel">
           <header><span className="nx-label">Charges · {p.label}</span></header>
           <div className="nx-card flush">
@@ -79,7 +77,7 @@ export default async function Expenses({ params, searchParams }: StoreParams & {
       </div>
       <div className="nx-grid half">
         <section className="nx-panel"><header><span className="nx-label">Nouvelle dépense</span></header><ChargeForm storeSlug={store.slug} categories={lists.chargeCategories} methods={lists.paymentMethods} /></section>
-        <section className="nx-panel"><header><span className="nx-label">Nouvelle perte</span></header><LossForm storeSlug={store.slug} products={books.lots.map((l) => l.product)} reasons={lists.lossReasons} /></section>
+        <section className="nx-panel"><header><span className="nx-label">Nouvelle perte</span></header><LossForm storeSlug={store.slug} products={[...new Set(books.lots.map((l) => l.product))]} reasons={lists.lossReasons} /></section>
       </div>
     </>
   );

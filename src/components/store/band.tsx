@@ -2,7 +2,7 @@
 import { SubscribeForm } from "./subscribe-form";
 
 /** Bandeau sombre du modèle Shop (« Ready to get our new stuff? ») : inscription WhatsApp avec consentement explicite. */
-export function NewsBand({ storeName }: { storeName: string }) {
+export function NewsBand({ storeName, tagline }: { storeName: string; tagline: string }) {
   return (
     <section className="sf-band sf-dark">
       <div>
@@ -10,8 +10,8 @@ export function NewsBand({ storeName }: { storeName: string }) {
         <SubscribeForm id="band-wa" button="Envoyer" />
       </div>
       <div>
-        <h3>{storeName}, pour la maison et le quotidien</h3>
-        <p className="sf-muted" style={{ fontSize: 14 }}>Nous choisissons peu de produits, utiles et vérifiés. Livraison en 1 h à 1 h 30 à Douala et Yaoundé, paiement à la réception.</p>
+        <h3>{storeName}</h3>
+        <p className="sf-muted" style={{ fontSize: 14 }}>{tagline && `${tagline}. `}Laissez votre numéro WhatsApp pour être prévenu des prochaines arrivées.</p>
       </div>
     </section>
   );

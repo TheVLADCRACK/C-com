@@ -2,17 +2,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/icons";
+import { CommandMenu, type Place } from "./command-menu";
 import { NotificationBell } from "./notifications";
+import { ThemeToggle } from "./theme-toggle";
 
 const LABELS: Record<string, string> = {
-  b: "", commandes: "Commandes", produits: "Produits", categories: "Catégories", clients: "Clients", livraison: "Livraison", paiements: "Paiements",
-  editeur: "Éditeur de boutique", articles: "Articles", pages: "Pages", parametres: "Paramètres", boutiques: "Boutiques", nouvelle: "Nouvelle boutique", modifier: "Modifier", produit: "Page produit",
-  nouveau: "Nouveau", equipe: "Équipe", messages: "Messages", avis: "Avis clients", compta: "Comptabilité", achats: "Achats et stock", depenses: "Dépenses et pertes", campagnes: "Campagnes et pixels", journal: "Journal d'activité", suivi: "Pixels et suivi", paniers: "Paniers abandonnés",
+  b: "", commandes: "Commandes", surveillance: "Surveillance", produits: "Produits", categories: "Catégories", clients: "Clients", livraison: "Livraison", paiements: "Paiements",
+  editeur: "Éditeur de site", articles: "Articles", pages: "Pages", parametres: "Paramètres", boutiques: "Boutiques", nouvelle: "Nouvelle boutique", modifier: "Modifier", produit: "Page produit",
+  nouveau: "Nouveau", equipe: "Équipe", messages: "Messages", avis: "Avis clients", promotions: "Promotions", compta: "Comptabilité", achats: "Achats et stock", depenses: "Dépenses et pertes", campagnes: "Campagnes et pixels", journal: "Journal d'activité", suivi: "Pixels et suivi", paniers: "Paniers abandonnés",
 };
 
-export function Topbar({ storeNames, initials }: { storeNames: Record<string, string>; initials: string }) {
+export function Topbar({ storeNames, places }: { storeNames: Record<string, string>; places: Place[] }) {
   const parts = usePathname().split("/").filter(Boolean);
-  const crumbs: { label: string; href: string }[] = [{ label: "Nerix Ecom", href: "/" }];
+  const crumbs: { label: string; href: string }[] = [{ label: "Console", href: "/" }];
   let acc = "";
   parts.forEach((p, i) => {
     acc += `/${p}`;
@@ -33,14 +35,9 @@ export function Topbar({ storeNames, initials }: { storeNames: Record<string, st
           </span>
         ))}
       </nav>
-      <label className="nx-search">
-        <Icon name="search" size={16} />
-        <input placeholder="Rechercher…" aria-label="Rechercher" />
-        <span className="nx-kbd">⌘ K</span>
-      </label>
+      <CommandMenu places={places} />
+      <ThemeToggle />
       <NotificationBell />
-      <button className="nx-iconbtn" aria-label="Messages"><Icon name="inbox" size={17} /></button>
-      <span className="nx-avatar" aria-hidden="true">{initials}</span>
     </header>
   );
 }

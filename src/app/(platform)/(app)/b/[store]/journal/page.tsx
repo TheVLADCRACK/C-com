@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
+import { openStore, type StoreParams } from "@/components/platform/store-ctx";
 import { dateTimeFr } from "@/lib/format";
 import { getAudit, getOrderEvents } from "@/server/repo";
 
@@ -7,7 +7,7 @@ export const metadata = { title: "Journal d'activité" };
 
 /** Qui a fait quoi, et quand : journal d'audit des actions de l'équipe et historique des commandes. */
 export default async function Journal({ params }: StoreParams) {
-  const { store, base } = await loadStore(params);
+  const { store, base } = await openStore(params, "reglages");
   const audit = (await getAudit(store.id)).map((a) => ({ at: a.at.toISOString(), who: a.actor_name, what: a.action, ref: a.target, order: false }));
   const events = (await getOrderEvents(store.id)).map((e) => ({ at: e.at, who: e.actor || "Boutique", what: e.label, ref: e.number, order: true }));
   const entries = [...audit, ...events].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);

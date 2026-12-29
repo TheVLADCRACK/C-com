@@ -4,12 +4,11 @@ import { useState, useTransition } from "react";
 import { type ActionResult, addCampaign, addCharge, addLoss, addPurchase, deletePurchase, updatePurchase } from "@/server/actions/manage";
 import { Icon } from "@/components/ui/icons";
 import { bankFee, type Lot, lotFees, trackedLink } from "@/lib/finance";
-import { slugify, xaf } from "@/lib/format";
+import { slugify, xaf, todayDouala } from "@/lib/format";
 
 // Formulaires de saisie de gestion : validation immédiate ici, puis Server Action (session, Zod strict, store_id, audit_log).
 
 type Opt = string[];
-const today = () => new Date().toISOString().slice(0, 10);
 const num = (f: FormData, k: string) => Number(String(f.get(k) ?? "").replace(/\s/g, "").replace(",", ".")) || 0;
 
 function useSave() {
@@ -65,7 +64,7 @@ export function PurchaseForm({ storeSlug, products, lot, onDone }: { storeSlug: 
         <Field label="Produit"><input name="product" className="nx-input" list="lot-products" placeholder="Choisir ou saisir" defaultValue={lot?.product} /></Field>
         <datalist id="lot-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
         <Field label="Fournisseur"><input name="supplier" className="nx-input" defaultValue={lot?.supplier} /></Field>
-        <Field label="Date d'achat"><input name="date" type="date" className="nx-input" defaultValue={lot?.date ?? today()} /></Field>
+        <Field label="Date d'achat"><input name="date" type="date" className="nx-input" defaultValue={lot?.date ?? todayDouala()} /></Field>
         <Field label="Quantité"><input name="qty" className="nx-input mono" inputMode="numeric" defaultValue={dv(lot?.quantity)} /></Field>
         <Field label="Prix d'achat total (FCFA)" hint="Montant payé au fournisseur pour toute la quantité."><input name="total" className="nx-input mono" inputMode="decimal" defaultValue={dv(lotTotal)} /></Field>
         <Field label="Transport"><input name="transport" className="nx-input mono" inputMode="decimal" defaultValue={dv(f0?.transport)} /></Field>
@@ -101,7 +100,7 @@ export function ChargeForm({ storeSlug, categories, methods }: { storeSlug: stri
       s.send(() => addCharge(storeSlug, { date: String(f.get("date")), category: String(f.get("category")), description: String(f.get("description") ?? "").trim(), amount: num(f, "amount"), method: String(f.get("method") ?? ""), monthly: !!f.get("monthly"), included: !!f.get("included") }), form);
     }}>
       <div className="nx-form-grid">
-        <Field label="Date"><input name="date" type="date" className="nx-input" defaultValue={today()} /></Field>
+        <Field label="Date"><input name="date" type="date" className="nx-input" defaultValue={todayDouala()} /></Field>
         <Field label="Catégorie"><Select name="category" options={categories} /></Field>
         <Field label="Montant (FCFA)"><input name="amount" className="nx-input mono" inputMode="decimal" /></Field>
         <Field label="Payé par"><Select name="method" options={methods} /></Field>
@@ -123,7 +122,7 @@ export function LossForm({ storeSlug, products, reasons }: { storeSlug: string; 
       s.send(() => addLoss(storeSlug, { date: String(f.get("date")), product: String(f.get("product")), quantity: num(f, "qty"), reason: String(f.get("reason")), note: String(f.get("note") ?? "").trim() }), form);
     }}>
       <div className="nx-form-grid">
-        <Field label="Date"><input name="date" type="date" className="nx-input" defaultValue={today()} /></Field>
+        <Field label="Date"><input name="date" type="date" className="nx-input" defaultValue={todayDouala()} /></Field>
         <Field label="Produit"><Select name="product" options={products} /></Field>
         <Field label="Quantité"><input name="qty" className="nx-input mono" inputMode="numeric" /></Field>
         <Field label="Motif"><Select name="reason" options={reasons} /></Field>
@@ -157,7 +156,7 @@ export function CampaignForm({ storeSlug, platforms, products, eurRate, storeUrl
         <Field label="Nom de la campagne" hint={code ? `Code : ${code}` : undefined}><input className="nx-input" maxLength={60} placeholder="Ex. Lampe Douala novembre" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Produit mis en avant"><select className="nx-select" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Toute la boutique</option>{products.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}</select></Field>
         <Field label="Villes ciblées"><input name="cities" className="nx-input" placeholder="Douala, Yaoundé" /></Field>
-        <Field label="Début"><input name="start" type="date" className="nx-input" defaultValue={today()} /></Field>
+        <Field label="Début"><input name="start" type="date" className="nx-input" defaultValue={todayDouala()} /></Field>
         <Field label="Fin" hint="La dépense est répartie par jour entre ces dates."><input name="end" type="date" className="nx-input" /></Field>
         <Field label="Budget dépensé"><input name="spend" className="nx-input mono" inputMode="decimal" /></Field>
         <Field label="Devise" hint={cur === "EUR" ? `Converti au taux de ${eurRate} FCFA` : undefined}>

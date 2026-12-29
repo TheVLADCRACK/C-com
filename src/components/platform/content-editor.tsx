@@ -4,9 +4,11 @@ import type { ActionResult } from "@/server/actions/manage";
 import { ActionForm } from "./action-form";
 
 /** Édition commune aux articles et aux pages : texte en Markdown, rendu et assaini (liste blanche) à l'affichage. */
-export function ContentEditor({ back, title, url, body, kind, action, side }: {
+export function ContentEditor({ back, title, url, body, kind, action, side, extra, composed = false }: {
   back: string; title: string; url: string | null; body: string; kind: "article" | "page";
-  action: (prev: ActionResult | undefined, f: FormData) => Promise<ActionResult>; side?: React.ReactNode;
+  action: (prev: ActionResult | undefined, f: FormData) => Promise<ActionResult>; side?: React.ReactNode; extra?: React.ReactNode;
+  /** Page composée dans l'éditeur : seul le titre se modifie ici. */
+  composed?: boolean;
 }) {
   return (
     <>
@@ -20,15 +22,16 @@ export function ContentEditor({ back, title, url, body, kind, action, side }: {
           <header><span className="nx-label">Contenu</span></header>
           <div className="nx-card nx-grid">
             <label className="nx-field"><span>Titre</span><input className="nx-input" name="title" defaultValue={title} required maxLength={160} /></label>
-            <label className="nx-field">
+            {composed ? <input type="hidden" name="body" value={body} /> : <label className="nx-field">
               <span>Texte</span>
               <textarea className="nx-textarea mono" name="body" defaultValue={body} required style={{ minHeight: 420, fontSize: 13, lineHeight: 1.6 }} />
               <small>Markdown : <code>## Titre</code>, <code>**gras**</code>, <code>- liste</code>, <code>[lien](https://…)</code>. Le texte est nettoyé avant publication.</small>
-            </label>
+            </label>}
           </div>
         </section>
         {side && <div className="nx-grid" style={{ alignContent: "start" }}><section className="nx-panel"><header><span className="nx-label">Publication</span></header><div className="nx-card nx-grid">{side}</div></section></div>}
       </ActionForm>
+      {extra}
     </>
   );
 }

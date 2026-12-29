@@ -1,6 +1,7 @@
 import "server-only";
 import { q } from "@/lib/db";
 import { availability } from "@/server/stock";
+import { todayDouala } from "@/lib/format";
 
 export type NotifyKind = "order" | "payment" | "cancel" | "cart" | "stock" | "message";
 
@@ -19,7 +20,7 @@ export async function alertLowStock(storeId: string, slug: string, threshold: nu
       if (left === undefined || left > threshold) continue;
       await notify(storeId, "stock", left === 0 ? `Rupture : ${it.name}` : `Stock faible : ${it.name}`,
         left === 0 ? "Plus aucune unité disponible. Pensez à recommander." : `Plus que ${left} unité${left > 1 ? "s" : ""} en stock.`,
-        `/b/${slug}/achats`, `stock:${it.sku}:${left}:${new Date().toISOString().slice(0, 10)}`);
+        `/b/${slug}/achats`, `stock:${it.sku}:${left}:${todayDouala()}`);
     }
   } catch { /* alerte non bloquante */ }
 }

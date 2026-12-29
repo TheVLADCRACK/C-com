@@ -2,47 +2,32 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icons";
+import { cashSound } from "@/lib/cash";
 import { markNotificationsRead, type Note, pollNotifications } from "@/server/actions/notifications";
 
-const KIND: Record<Note["kind"], { label: string; icon: IconName; notes: [number, number][] }> = {
-  // [fréquence Hz, durée s] : un son reconnaissable par type d'alerte.
-  order: { label: "Commande", icon: "orders", notes: [[523, 0.12], [659, 0.12], [784, 0.22]] }, // montée joyeuse
-  payment: { label: "Paiement", icon: "cash", notes: [[988, 0.08], [1319, 0.25]] }, // caisse
-  cancel: { label: "Annulation", icon: "x", notes: [[587, 0.16], [392, 0.3]] }, // descente
-  cart: { label: "Panier abandonné", icon: "cart", notes: [[440, 0.12], [0, 0.06], [440, 0.12]] }, // double appel
-  stock: { label: "Stock", icon: "box", notes: [[330, 0.1], [0, 0.05], [330, 0.1], [0, 0.05], [330, 0.18]] }, // alarme grave
-  message: { label: "Message", icon: "inbox", notes: [[740, 0.18]] }, // note douce
+const KIND: Record<Note["kind"], { label: string; icon: IconName }> = {
+  order: { label: "Commande", icon: "orders" },
+  payment: { label: "Paiement", icon: "cash" },
+  cancel: { label: "Annulation", icon: "x" },
+  cart: { label: "Panier abandonné", icon: "cart" },
+  stock: { label: "Stock", icon: "box" },
+  message: { label: "Message", icon: "inbox" },
 };
 const SOUND_KEY = "nx:sound";
 const EVERY = 20_000;
 
 let audio: AudioContext | undefined;
-function play(kind: Note["kind"]) {
+function play() {
   try {
     audio ??= new AudioContext();
-    let t = audio.currentTime + 0.02;
-    for (const [hz, len] of KIND[kind].notes) {
-      if (hz) {
-        const osc = audio.createOscillator();
-        const gain = audio.createGain();
-        osc.type = "sine";
-        osc.frequency.value = hz;
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        osc.connect(gain).connect(audio.destination);
-        osc.start(t);
-        osc.stop(t + len + 0.02);
-      }
-      t += len;
-    }
+    cashSound(audio, audio.currentTime + 0.02);
   } catch { /* son indisponible */ }
 }
 
-async function systemAlert(n: Note) {
+async function systemAlert(n: Note, silent: boolean) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" || document.visibilityState === "visible") return;
   const reg = await navigator.serviceWorker?.getRegistration();
-  const opts = { body: n.body, tag: `nx-${n.id}`, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link: n.link } };
+  const opts = { body: n.body, tag: `nx-${n.id}`, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link: n.link }, silent }; // le son de caisse remplace celui du système
   if (reg) await reg.showNotification(n.title, opts);
   else new Notification(n.title, opts);
 }
@@ -52,7 +37,7 @@ const ago = (iso: string) => {
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(iso).toLocaleDateString("fr-FR");
 };
 
-/** Cloche de l'outil : sonde le serveur toutes les 20 s, joue le son du type d'alerte et prévient aussi quand l'application est en arrière-plan. */
+/** Cloche de l'outil : sonde le serveur toutes les 20 s, joue le son de caisse et prévient aussi quand l'application est en arrière-plan. */
 export function NotificationBell() {
   const [items, setItems] = useState<Note[]>([]);
   const [lastRead, setLastRead] = useState(0);
@@ -77,8 +62,8 @@ export function NotificationBell() {
       if (first) { first = false; return; } // au chargement : pas de son pour l'historique
       let on = true;
       try { on = localStorage.getItem(SOUND_KEY) !== "off"; } catch { /* défaut : son actif */ }
-      if (on) [...new Set(r.items.map((n) => n.kind))].forEach((k, i) => setTimeout(() => play(k), i * 900));
-      r.items.slice(0, 3).forEach((n) => void systemAlert(n));
+      if (on) play(); // une seule fois, même pour plusieurs alertes
+      r.items.slice(0, 3).forEach((n) => void systemAlert(n, on));
     };
     void tick();
     const timer = setInterval(tick, EVERY);
@@ -109,7 +94,7 @@ export function NotificationBell() {
     const next = !sound;
     setSound(next);
     try { localStorage.setItem(SOUND_KEY, next ? "on" : "off"); } catch { /* ignore */ }
-    if (next) play("order");
+    if (next) play();
   };
   const ask = async () => setPerm(await Notification.requestPermission());
 

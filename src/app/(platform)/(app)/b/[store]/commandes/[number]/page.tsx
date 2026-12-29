@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderDelivery } from "@/components/platform/order-delivery";
 import { loadStore } from "@/components/platform/store-ctx";
-import { lotFor, unitCost } from "@/lib/finance";
+import { lotFor, stockBook, unitCost } from "@/lib/finance";
 import { OrderPill, PayPill, ShipPill } from "@/components/platform/ui";
 import { Icon } from "@/components/ui/icons";
 import { OrderMenu } from "@/components/platform/order-menu";
 import { getOrderEvents } from "@/server/repo";
 import { ActionForm } from "@/components/platform/action-form";
 import { saveOrderNote } from "@/server/actions/manage";
+import { phoneKey } from "@/lib/crm";
 import { PAY_LABEL } from "@/lib/payment";
 import { lineList, waLink, waText } from "@/lib/wa";
 import { dateTimeFr, displayPhone, feeText, xaf } from "@/lib/format";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ number: s
 }
 
 export default async function OrderDetail({ params }: { params: Promise<{ store: string; number: string }> }) {
-  const { store, base, allOrders: orders, books, lists } = await loadStore(params);
+  const { store, base, allOrders: orders, books, lists } = await loadStore(params, "commandes");
   const { number } = await params;
   const o = orders.find((x) => x.number === number);
   if (!o) notFound();
@@ -29,7 +30,9 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
   const confirmWa = o.customer.phone ? waLink(o.customer.phone, waText(store.settings.wa.confirm, vars)) : null;
   const shipWa = waLink(o.customer.phone, waText(store.settings.wa.ship, vars));
   const doneWa = waLink(o.customer.phone, waText(store.settings.wa.delivered, vars));
-  const cost = o.lines.reduce((s, l) => { const lot = lotFor(books, l.sku, l.name); return s + (lot ? unitCost(lot) * l.quantity : 0); }, 0);
+  // Livrée : coût réel des lots sortis. Pas encore livrée : estimation au dernier achat.
+  const { cost: out } = stockBook(orders, books);
+  const cost = o.lines.reduce((s, l) => { const lot = lotFor(books, l.sku, l.name); return s + (out.get(l) ?? (lot ? unitCost(lot) * l.quantity : 0)); }, 0);
   return (
     <>
       <div className="nx-head">
@@ -44,7 +47,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
           <a className="nx-btn" href={`tel:${o.customer.phone}`}><Icon name="phone" size={16} /> Appeler</a>
         </div>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="nx-pills">
         <OrderPill s={o.status} /><PayPill s={o.paymentStatus} /><ShipPill s={o.fulfillmentStatus} />
       </div>
       <div className="nx-grid form">
@@ -66,11 +69,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
                   ))}
                 </tbody>
               </table>
-              <dl className="nx-dl" style={{ padding: 16, borderTop: "1px solid var(--nx-line)", gridTemplateColumns: "1fr auto" }}>
+              <dl className="nx-dl sum" style={{ padding: 16, borderTop: "1px solid var(--nx-line)" }}>
                 <dt>Sous-total</dt><dd className="mono">{xaf(o.subtotal)}</dd>
                 <dt>Livraison ({o.city})</dt><dd className="mono">{feeText(o.shipping)}</dd>
-                {!!o.discount && <><dt>Remise</dt><dd className="mono">− {xaf(o.discount)}</dd></>}
-                <dt><strong style={{ color: "var(--nx-ink)" }}>Total à encaisser</strong></dt><dd className="mono"><strong>{xaf(o.total)}</strong></dd>
+                {!!o.discount && <><dt>Remise{o.promo && ` (${o.promo})`}</dt><dd className="mono">− {xaf(o.discount)}</dd></>}
+                <dt><strong style={{ color: "var(--nx-ink)" }}>{o.paymentStatus === "paid" ? "Total payé" : "Total à encaisser"}</strong></dt><dd className="mono"><strong>{xaf(o.total)}</strong></dd>
               </dl>
             </div>
           </section>
@@ -91,7 +94,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
             <header><span className="nx-label">Client</span></header>
             <div className="nx-card">
               <dl className="nx-dl">
-                <dt>Nom</dt><dd>{o.customer.firstName} {o.customer.lastName}</dd>
+                <dt>Nom</dt><dd>{o.customer.phone ? <Link href={`${base}/clients/${phoneKey(o.customer.phone)}`} className="link">{o.customer.firstName} {o.customer.lastName}</Link> : <>{o.customer.firstName} {o.customer.lastName}</>}</dd>
                 <dt>Téléphone</dt><dd className="mono">{displayPhone(o.customer.phone)}</dd>
               </dl>
             </div>
@@ -103,7 +106,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ store:
               <a className="nx-btn sm" href={shipWa} target="_blank" rel="noopener noreferrer"><Icon name="truck" size={14} /> En route</a>
               <a className="nx-btn sm" href={doneWa} target="_blank" rel="noopener noreferrer"><Icon name="check" size={14} /> Livrée</a>
             </div>
-            <OrderDelivery storeSlug={store.slug} number={o.number} status={o.status} courier={o.courier} fee={o.courierFee} discount={o.discount} deliveredAt={o.deliveredAt} couriers={lists.couriers} reasons={lists.cancelReasons} subtotal={o.subtotal} cost={cost} whatsapp={confirmWa} />
+            <OrderDelivery storeSlug={store.slug} number={o.number} status={o.status} courier={o.courier} fee={o.courierFee} discount={o.discount} deliveredAt={o.deliveredAt} couriers={lists.couriers} reasons={lists.cancelReasons} subtotal={o.subtotal} shipping={o.shipping + (o.paymentFee ?? 0)} placedOn={o.placedAt.slice(0, 10)} cost={cost} whatsapp={confirmWa} />
           </section>
           <section className="nx-panel">
             <header><span className="nx-label">Adresse</span></header>

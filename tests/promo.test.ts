@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { bestPromo, countdown, currentPromo, type Promo, promoAmount, promoState, seasons } from "@/lib/promo";
+
+const p = (x: Partial<Promo> = {}): Promo => ({ id: "a", name: "A", code: null, kind: "percent", value: 10, category: "", minSubtotal: 0, startsAt: "2026-11-27T00:00:00+01:00", endsAt: "2026-11-30T23:59:00+01:00", maxUses: null, used: 0, oncePerCustomer: false, active: true, banner: false, popup: false, title: "", message: "", ...x });
+const lines = [{ price: 4500, qty: 2, category: "vaisselle" }, { price: 42000, qty: 1, category: "lumiere/lampes" }];
+const during = Date.parse("2026-11-28T12:00:00+01:00");
+
+describe("promotions", () => {
+  it("n'est active qu'entre ses dates, et pas au-delà de son nombre d'utilisations", () => {
+    expect(promoState(p(), Date.parse("2026-11-26T23:59:59+01:00"))).toBe("planned");
+    expect(promoState(p(), during)).toBe("live");
+    expect(promoState(p(), Date.parse("2026-11-30T23:59:00+01:00"))).toBe("ended");
+    expect(promoState(p({ active: false }), during)).toBe("paused");
+    expect(promoState(p({ maxUses: 3, used: 3 }), during)).toBe("full");
+  });
+  it("calcule la remise sur les seuls articles concernés, sans dépasser ce qui est dû", () => {
+    expect(promoAmount(p(), lines, 1500)).toBe(5100);
+    expect(promoAmount(p({ category: "lumiere" }), lines, 1500)).toBe(4200);
+    expect(promoAmount(p({ category: "lum" }), lines, 1500)).toBe(0);
+    expect(promoAmount(p({ kind: "amount", value: 99999, category: "vaisselle" }), lines, 1500)).toBe(9000);
+    expect(promoAmount(p({ kind: "shipping" }), lines, 1500)).toBe(1500);
+    expect(promoAmount(p({ minSubtotal: 60000 }), lines, 1500)).toBe(0);
+  });
+  it("ne cumule pas : garde la plus avantageuse, ignore les terminées", () => {
+    const list = [p(), p({ id: "b", kind: "amount", value: 8000 }), p({ id: "c", value: 90, endsAt: "2026-11-27T10:00:00+01:00" })];
+    expect(bestPromo(list, lines, 1500, during)).toMatchObject({ promo: { id: "b" }, amount: 8000 });
+    expect(bestPromo([], lines, 1500, during)).toBeNull();
+  });
+  it("montre celle qui se termine le plus tôt, jamais une promotion à venir", () => {
+    const list = [p({ id: "sans-fin", endsAt: null }), p({ id: "bientot", endsAt: "2026-11-29T00:00:00+01:00" }), p({ id: "demain", startsAt: "2026-11-29T00:00:00+01:00" })];
+    expect(currentPromo(list, during)?.id).toBe("bientot");
+    expect(currentPromo(list, during, "demain")).toBeUndefined();
+  });
+  it("place le Black Friday au bon vendredi et passe à l'année suivante une fois terminé", () => {
+    const bf = (d: string) => seasons(d).find((s) => s.id === "black-friday")!;
+    expect(bf("2026-06-01")).toMatchObject({ from: "2026-11-27T00:00", to: "2026-11-30T23:59" });
+    expect(bf("2026-12-29").from).toBe("2027-11-26T00:00");
+    expect(bf("2024-01-05").from).toBe("2024-11-29T00:00");
+  });
+  it("découpe le temps restant", () => expect(countdown(((26 * 60 + 3) * 60 + 4) * 1000).map(([, n]) => n)).toEqual([1, 2, 3, 4]));
+});

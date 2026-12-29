@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { neonAuth } from "@/server/auth";
 
-// Domaine de l'outil : « localhost:3000 » en développement, « ecom.nerix.site » en production.
 const ROOT = (process.env.ROOT_DOMAIN ?? "localhost:3000").toLowerCase();
 const RESERVED = new Set(["app", "www", "admin", "api"]);
 // Fichiers de l'application installable de l'outil : publics (le navigateur les charge sans session), absents des boutiques.
@@ -47,4 +46,4 @@ export async function proxy(req: NextRequest) {
   return out;
 }
 
-export const config = { matcher: ["/((?!_next/|api/|favicon|stores/|nerix).*)"] };
+export const config = { matcher: ["/((?!_next/|api/|favicon|stores/|tabula/|logo\\.svg|nerix).*)"] };

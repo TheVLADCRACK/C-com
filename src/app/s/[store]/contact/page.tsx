@@ -1,12 +1,15 @@
 import { ContactForm } from "@/components/store/contact-form";
+import { loadFront, type FrontParams } from "@/components/store/ctx";
+import { type Live, TemplatePage } from "@/components/store/site";
 
 export const metadata = { title: "Contact" };
 
-export default function Contact() {
-  return (
+export default async function Contact({ params, searchParams }: FrontParams & { searchParams: Promise<Live> }) {
+  const ctx = await loadFront(params);
+  const page = (
     <div className="sf-wrap sf-center">
       <div>
-        <div style={{ textAlign: "center", marginBottom: 22 }}>
+        <div className="sf-ct" style={{ textAlign: "center", marginBottom: 22 }}>
           <div className="sf-eyebrow">Une question ?</div>
           <h1 className="sf-h" style={{ marginTop: 8, fontSize: "clamp(40px, 6vw, 64px)" }}>Contact</h1>
         </div>
@@ -14,4 +17,5 @@ export default function Contact() {
       </div>
     </div>
   );
+  return <TemplatePage slug="_contact" {...ctx} live={(await searchParams).apercu === "1"} parts={{ page }} />;
 }

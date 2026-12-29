@@ -10,7 +10,7 @@ import { etaText, xaf } from "@/lib/format";
 export const metadata = { title: "Livraison" };
 
 export default async function Delivery({ params, searchParams }: StoreParams & { searchParams: Promise<{ ville?: string }> }) {
-  const { store, base, orders, cities } = await loadStore(params);
+  const { store, base, orders, cities } = await loadStore(params, "reglages");
   const sel = (await searchParams).ville;
   const city = sel === "nouvelle" ? null : cities.find((c) => c.id === sel) ?? cities[0] ?? null;
   const due = remittances(orders).map((r) => ({ courier: r.courier, count: r.orders.length, collected: r.collected, fees: r.fees, due: r.due, numbers: r.orders.map((o) => o.number) }));
@@ -34,7 +34,7 @@ export default async function Delivery({ params, searchParams }: StoreParams & {
                 <tbody>
                   {cities.map((c) => (
                     <tr key={c.id}>
-                      <td><strong style={{ fontWeight: 500 }}>{c.name}</strong></td>
+                      <td><strong>{c.name}</strong></td>
                       <td className="right mono">{c.fee ? xaf(c.fee) : "Offerte"}</td>
                       <td className="muted">{etaText(c.etaMin, c.etaMax)}</td>
                       <td className="right mono">{c.neighborhoods.length || "—"}</td>
@@ -42,6 +42,7 @@ export default async function Delivery({ params, searchParams }: StoreParams & {
                       <td><Link href={`${base}/livraison?ville=${c.id}#ville`} className="nx-btn sm">Modifier</Link></td>
                     </tr>
                   ))}
+                  {cities.length === 0 && <tr><td colSpan={6} className="nx-empty">Aucune ville : ajoutez-en une pour pouvoir recevoir des commandes.</td></tr>}
                 </tbody>
               </table>
             </div>

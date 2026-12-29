@@ -1,6 +1,8 @@
+import { todayDouala } from "./format";
+
 /** Lit ?periode= et renvoie [début, fin[ et un libellé. */
-export function readPeriod(raw: string | undefined, now = new Date()) {
-  const y = now.getFullYear();
+export function readPeriod(raw: string | undefined, today = todayDouala()) {
+  const y = Number(today.slice(0, 4));
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(raw ?? "");
   if (m) {
     const yy = Number(m[1]); const mm = Number(m[2]) - 1;

@@ -1,35 +1,50 @@
+import { cookies } from "next/headers";
+import { ThemeChoice } from "@/components/platform/theme-toggle";
+import { Icon } from "@/components/ui/icons";
+import { AREAS } from "@/lib/access";
+import { env } from "@/lib/env";
+import { rootDomain } from "@/lib/site";
 import { requireStaff } from "@/server/auth";
 import { signOutEverywhereAction } from "@/server/auth-actions";
-import { Icon } from "@/components/ui/icons";
 
 export const metadata = { title: "Paramètres" };
 
-export default async function PlatformSettings() {
-  await requireStaff();
+export default async function Settings() {
+  const me = await requireStaff(), theme = (await cookies()).get("nx-theme")?.value;
   return (
     <>
-      <div className="nx-head">
-        <div><h1>Paramètres de la plateforme</h1><p>Réglages communs à toutes les boutiques.</p></div>
-        <div className="actions"><button className="nx-btn dark" type="button"><Icon name="check" size={16} /> Enregistrer</button></div>
-      </div>
+      <div className="nx-head"><div><h1>Paramètres</h1><p>Votre compte et la configuration de l'application.</p></div></div>
       <div className="nx-grid half">
         <section className="nx-panel">
-          <header><span className="nx-label">Outil</span></header>
+          <header><span className="nx-label">Mon compte</span></header>
           <div className="nx-card nx-grid">
-            <label className="nx-field"><span>Nom de l'outil</span><input className="nx-input" defaultValue="Nerix Ecom" /></label>
-            <label className="nx-field"><span>Domaine des boutiques</span><input className="nx-input mono" defaultValue="ecom.nerix.site" /><small>Chaque boutique est servie sur sous-domaine.ecom.nerix.site.</small></label>
-            <label className="nx-field"><span>Fuseau horaire</span><select className="nx-select" defaultValue="Africa/Douala"><option value="Africa/Douala">Afrique/Douala (UTC+1)</option></select></label>
-            <label className="nx-field"><span>Devise par défaut</span><select className="nx-select" defaultValue="XAF"><option value="XAF">Franc CFA (XAF)</option></select></label>
+            <dl className="nx-dl">
+              <dt>Nom</dt><dd>{me.name}</dd>
+              <dt>Email</dt><dd style={{ overflowWrap: "anywhere" }}>{me.email}</dd>
+              <dt>Droits</dt><dd>{me.owner ? "Propriétaire : tous les droits" : me.areas.map((a) => AREAS[a].label).join(", ") || "Aucun droit pour l'instant"}</dd>
+            </dl>
+            <p style={{ color: "var(--nx-muted)" }}>La session reste ouverte sur chaque appareil. En cas de perte d'un téléphone, déconnectez tous les appareils.</p>
+            <form action={signOutEverywhereAction}><button className="nx-btn danger" type="submit"><Icon name="logout" size={16} /> Déconnecter tous les appareils</button></form>
           </div>
         </section>
         <section className="nx-panel">
-          <header><span className="nx-label">Sécurité</span></header>
+          <header><span className="nx-label">Apparence</span></header>
           <div className="nx-card nx-grid">
-            <div className="nx-alert">Session maintenue sur chaque appareil connecté, sans déconnexion pour inactivité. Elle prend fin à la déconnexion manuelle, à la désactivation du compte ou avec « Déconnecter tous les appareils ».</div>
-            <form action={signOutEverywhereAction}><button className="nx-btn" type="submit">Déconnecter tous les appareils</button></form>
-            <label className="nx-check"><input type="checkbox" defaultChecked /> Blocage temporaire après 5 échecs de connexion</label>
-            <label className="nx-check"><input type="checkbox" defaultChecked /> Journal d'audit des actions sensibles</label>
-            <div className="nx-alert">La double authentification sera activée dès qu'elle sera disponible dans Neon Auth.</div>
+            <ThemeChoice key={theme} initial={theme === "clair" || theme === "sombre" ? theme : undefined} />
+            <p style={{ color: "var(--nx-muted)" }}>Ce choix concerne l'outil, sur cet appareil. Les couleurs d'une boutique se règlent dans son éditeur.</p>
+          </div>
+        </section>
+        <section className="nx-panel">
+          <header><span className="nx-label">Application</span></header>
+          <div className="nx-card nx-grid">
+            <dl className="nx-dl">
+              <dt>Domaine</dt><dd className="mono">{rootDomain}</dd>
+              <dt>Boutiques</dt><dd className="mono">nom.{rootDomain}</dd>
+              <dt>Contact</dt><dd>{env().CONTACT_EMAIL}</dd>
+              <dt>Fuseau</dt><dd>Afrique/Douala (UTC+1)</dd>
+              <dt>Devise</dt><dd>Franc CFA (XAF)</dd>
+            </dl>
+            <p style={{ color: "var(--nx-muted)" }}>Ces valeurs viennent du fichier d'environnement et changent au déploiement.</p>
           </div>
         </section>
       </div>

@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { OrderMenu } from "./order-menu";
-import { Icon } from "@/components/ui/icons";
-import { dateTimeFr, xaf } from "@/lib/format";
+import { dateTimeFr, todayDouala, xaf } from "@/lib/format";
 import type { FulfillmentStatus, Order, OrderStatus, PaymentStatus } from "@/lib/types";
 
-export function Kpi({ label, value, unit, delta, spark = [], tone }: { label: string; value: string; unit?: string; delta?: string; spark?: number[]; tone?: "ok" | "bad" }) {
-  const max = Math.max(1, ...spark);
+export function Kpi({ label, value, unit, delta, tone }: { label: string; value: string; unit?: string; delta?: string; tone?: "ok" | "bad" }) {
   return (
     <div className="nx-panel nx-kpi">
       <div className="nx-card">
@@ -13,14 +11,8 @@ export function Kpi({ label, value, unit, delta, spark = [], tone }: { label: st
           <div className="nx-label">{label}</div>
           <div className="value" style={tone ? { color: tone === "ok" ? "var(--nx-green)" : "var(--nx-red)" } : undefined}>{value}{unit && <small>{unit}</small>}</div>
         </div>
-        {spark.length > 0 && <div className="nx-spark" aria-hidden="true">
-          {spark.map((v, i) => <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} />)}
-        </div>}
       </div>
-      <footer>
-        <Icon name="help" size={14} />
-        <span>{delta ?? "—"}</span>
-      </footer>
+      <footer>{delta}</footer>
     </div>
   );
 }
@@ -38,20 +30,18 @@ export const ShipPill = ({ s }: { s: FulfillmentStatus }) => <span className={`n
 
 export function OrdersTable({ orders, base, compact = false }: { orders: Order[]; base: string; compact?: boolean }) {
   const storeSlug = base.split("/")[2] ?? "";
-  if (!orders.length) return <div className="nx-empty">Aucune commande pour l'instant.</div>;
+  if (!orders.length) return <div className="nx-empty"><strong>Aucune commande ici.</strong></div>;
   return (
     <div className="nx-tablewrap">
       <table className="nx-table">
         <thead>
           <tr>
-            <th scope="col"><span className="sr-only">Sélection</span><input type="checkbox" aria-label="Tout sélectionner" /></th>
             <th scope="col">Commande</th>
             <th scope="col">Client</th>
-            {!compact && <th scope="col">Ville</th>}
-            <th scope="col">Produit</th>
+            <th scope="col" className="wide">Produit</th>
             <th scope="col">Statut</th>
-            {!compact && <th scope="col">Paiement</th>}
-            {!compact && <th scope="col">Livraison</th>}
+            {!compact && <th scope="col" className="wide">Paiement</th>}
+            {!compact && <th scope="col" className="wide">Livraison</th>}
             <th scope="col" className="right">Total</th>
             <th scope="col"><span className="sr-only">Actions</span></th>
           </tr>
@@ -59,17 +49,15 @@ export function OrdersTable({ orders, base, compact = false }: { orders: Order[]
         <tbody>
           {orders.map((o) => (
             <tr key={o.id} className={o.archived ? "archived" : undefined} title={o.archived ? "Archivée : hors statistiques" : undefined}>
-              <td><input type="checkbox" aria-label={`Sélectionner ${o.number}`} /></td>
               <td>
                 <Link href={`${base}/commandes/${o.number}`} className="mono">{o.number}</Link>
-                <div className="muted mono" style={{ fontSize: 11.5 }}>{dateTimeFr(o.placedAt)}</div>
+                <small className="muted">{dateTimeFr(o.placedAt)}</small>
               </td>
-              <td>{o.customer.firstName} {o.customer.lastName}</td>
-              {!compact && <td className="muted">{o.city}</td>}
-              <td>{o.lines[0]!.name}{o.lines[0]!.quantity > 1 && <span className="muted"> × {o.lines[0]!.quantity}</span>}</td>
+              <td>{o.customer.firstName} {o.customer.lastName}{!compact && o.city && <small className="muted">{o.city}</small>}</td>
+              <td className="clip wide">{o.lines[0] ? <>{o.lines[0].name}{o.lines[0].quantity > 1 && ` × ${o.lines[0].quantity}`}{o.lines.length > 1 && ` + ${o.lines.length - 1}`}</> : "—"}</td>
               <td><OrderPill s={o.status} /></td>
-              {!compact && <td><PayPill s={o.paymentStatus} /></td>}
-              {!compact && <td><ShipPill s={o.fulfillmentStatus} /></td>}
+              {!compact && <td className="wide"><PayPill s={o.paymentStatus} /></td>}
+              {!compact && <td className="wide"><ShipPill s={o.fulfillmentStatus} /></td>}
               <td className="right mono">{xaf(o.total)}</td>
               <td><OrderMenu storeSlug={storeSlug} base={base} number={o.number} archived={!!o.archived} editable={!o.archived && ["pending", "confirmed", "processing", "packed"].includes(o.status)} /></td>
             </tr>
@@ -80,7 +68,6 @@ export function OrdersTable({ orders, base, compact = false }: { orders: Order[]
   );
 }
 
-/** Indicateurs calculés à partir des commandes (mêmes définitions qu'en production). */
 /** Une colonne : commandes passées sur la période, dont livrées. */
 export type TrendPoint = { label: string; tick: number; delivered: number; other: number };
 export type TrendMode = { points: TrendPoint[]; ticks: string[] };
@@ -91,7 +78,7 @@ const day = (iso: string) => iso.slice(0, 10); // dates déjà à l'heure de Dou
 const fr = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("fr-FR", { ...o, timeZone: "UTC" });
 
 /** Indicateurs et séries du tableau de bord. CA = commandes payées, comptées à la date de livraison. */
-export function stats(orders: Order[], now = new Date()) {
+export function stats(orders: Order[], now = new Date(`${todayDouala()}T12:00:00Z`)) {
   const paid = orders.filter((o) => o.paymentStatus === "paid");
   const revenue = paid.reduce((s, o) => s + o.total, 0);
   const decided = orders.filter((o) => o.status === "completed" || o.status === "cancelled");
@@ -144,11 +131,13 @@ export function PeriodPicker({ base, period, year }: { base: string; period: str
   const months = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
   return (
     <nav className="nx-periods" aria-label="Période">
+      <Link href={`${base}?periode=${year - 1}`} aria-label={`Année ${year - 1}`}>{year - 1}</Link>
       <Link href={`${base}?periode=${year}`} aria-current={period === String(year) ? "page" : undefined}>Année {year}</Link>
       {months.map((m, i) => {
         const k = `${year}-${String(i + 1).padStart(2, "0")}`;
         return <Link key={k} href={`${base}?periode=${k}`} aria-current={period === k ? "page" : undefined}>{m}</Link>;
       })}
+      {year < Number(todayDouala().slice(0, 4)) && <Link href={`${base}?periode=${year + 1}`} aria-label={`Année ${year + 1}`}>{year + 1}</Link>}
     </nav>
   );
 }

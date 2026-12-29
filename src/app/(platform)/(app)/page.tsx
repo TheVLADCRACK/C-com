@@ -1,51 +1,55 @@
 import Link from "next/link";
-import { Dashboard } from "@/components/platform/dashboard";
-import { stats } from "@/components/platform/ui";
+import { Kpi } from "@/components/platform/ui";
 import { Icon } from "@/components/ui/icons";
+import { can, entry } from "@/lib/access";
+import { nf, xaf } from "@/lib/format";
 import { requireStaff } from "@/server/auth";
-import { getPlatform } from "@/server/repo";
-import { readPeriod } from "@/lib/period";
-import { xaf } from "@/lib/format";
+import { checkSystem, storeActivity } from "@/server/console";
+import { HealthBanner, StorePill } from "@/components/platform/console-ui";
 
 export const metadata = { title: "Vue d'ensemble" };
 
-export default async function Overview({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
-  const me = await requireStaff();
-  const { stores, orders, books } = await getPlatform();
-  const period = readPeriod((await searchParams).periode);
+export default async function Overview({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
+  const me = await requireStaff(), tech = can(me, "console");
+  const [stores, checks] = await Promise.all([storeActivity(me.owner ? null : me.storeIds), tech ? checkSystem() : []]);
+  const sum = (k: "today" | "pending" | "revenue30" | "visitors") => stores.reduce((n, s) => n + s[k], 0);
+  const money = (id: string) => can(me, "compta", id);
   return (
-    <Dashboard orders={orders} books={books} base={`/b/${stores[0]?.store.slug ?? ""}`} link="/" period={period} title={`Bonjour, ${me.name}`} subtitle={stores.length > 1 ? `Vue d'ensemble de vos ${stores.length} boutiques` : "Vue d'ensemble de votre boutique"}>
+    <>
+      <div className="nx-head">
+        <div><h1>Bonjour, {me.name.split(" ")[0]}</h1><p>{tech ? "L'état de l'application et l'activité de vos boutiques." : "Vos boutiques."}</p></div>
+        {tech && <div className="actions"><Link href="/boutiques/nouvelle" className="nx-btn dark"><Icon name="plus" size={16} /> Créer une boutique</Link></div>}
+      </div>
+      {(await searchParams).refus && <p className="nx-alert" role="alert">Votre accès n'ouvre pas cet écran. Demandez le droit au propriétaire.</p>}
+      {tech && <HealthBanner checks={checks} />}
+      <div className="nx-grid k4">
+        <Kpi label="Commandes aujourd'hui" value={nf(sum("today"))} delta="Toutes boutiques" />
+        <Kpi label="À confirmer" value={nf(sum("pending"))} delta={sum("pending") ? "Appelez ces clients en premier" : "Rien en attente"} />
+        <Kpi label="Visiteurs" value={nf(sum("visitors"))} delta="Dernières 24 heures" />
+        {stores.length > 0 && stores.every((s) => money(s.id)) && <Kpi label="Encaissé" value={nf(sum("revenue30"))} unit="FCFA" delta="30 derniers jours" />}
+      </div>
       <section className="nx-panel">
-        <header>
-          <span className="nx-label">Vos boutiques</span>
-          <Link href="/boutiques" className="nx-btn sm">Gérer <Icon name="arrowRight" size={14} /></Link>
-        </header>
+        <header><span className="nx-label">Boutiques</span><Link href="/boutiques" className="nx-btn sm" style={{ marginLeft: "auto" }}>Tout voir</Link></header>
         <div className="nx-card flush">
-          <div className="nx-tablewrap">
+          {stores.length === 0 ? <div className="nx-empty"><strong>Aucune boutique.</strong><p>Créez la première : une page d'accueil complète est préparée pour vous.</p></div> : (
             <table className="nx-table">
-              <thead>
-                <tr><th scope="col">Boutique</th><th scope="col">Adresse</th><th scope="col">Statut</th><th scope="col" className="right">Produits</th><th scope="col" className="right">Commandes</th><th scope="col" className="right">CA encaissé</th><th scope="col"><span className="sr-only">Ouvrir</span></th></tr>
-              </thead>
+              <thead><tr><th scope="col">Boutique</th><th scope="col">État</th><th scope="col" className="right">Aujourd'hui</th><th scope="col" className="right">À confirmer</th><th scope="col" className="right">Commandes, 30 j</th><th scope="col" className="right">Encaissé, 30 j</th></tr></thead>
               <tbody>
-                {stores.map(({ store: st, orders: so, products: count }) => {
-                  const s = stats(so);
-                  return (
-                    <tr key={st.slug}>
-                      <td><div className="nx-prod"><img className="nx-thumb" src={st.logo} alt="" /><strong>{st.name}</strong></div></td>
-                      <td className="mono" style={{ color: "var(--nx-blue)" }}>{st.slug}.ecom.nerix.site</td>
-                      <td><span className={`nx-pill ${st.status === "active" ? "ok" : "off"}`}>{st.status === "active" ? "En ligne" : "Brouillon"}</span></td>
-                      <td className="right mono">{count}</td>
-                      <td className="right mono">{s.orders}</td>
-                      <td className="right mono">{xaf(s.revenue)}</td>
-                      <td><Link href={`/b/${st.slug}`} className="nx-btn sm">Ouvrir</Link></td>
-                    </tr>
-                  );
-                })}
+                {stores.map((s) => (
+                  <tr key={s.id}>
+                    <td><Link href={`/b/${s.slug}${entry(me, s.id) ?? ""}`} className="nx-prod"><img className="nx-thumb" src={s.logo} alt="" /><strong>{s.name}</strong></Link></td>
+                    <td><StorePill status={s.status} /></td>
+                    <td className="right num">{s.today}</td>
+                    <td className="right num">{s.pending}</td>
+                    <td className="right num">{s.orders30}</td>
+                    <td className="right num">{money(s.id) ? xaf(s.revenue30) : "—"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-          </div>
+          )}
         </div>
       </section>
-    </Dashboard>
+    </>
   );
 }

@@ -1,9 +1,33 @@
+import type { TNode } from "./tabula";
+
 // Types partagés entre l'interface et le serveur.
 
 export type StoreTheme = {
   colors: { ink: string; bg: string; accent: string; accentDeep: string; accentSoft: string; night: string; onNight: string };
   headingFont: "serif" | "sans";
+  /** Ambiance et arrondis des sections. Absent sur les boutiques d'avant la version 2. */
+  style?: { mode: "light" | "contraste" | "sombre"; radius: "aucun" | "doux" | "rond"; typo?: "geometrique" | "moderne" | "epure" | "affiche" | "editorial" };
+  shop?: ShopStyle;
 };
+
+/** Habillage commun à toutes les pages. Tout est facultatif : sans réglage, la boutique garde son apparence d'origine. */
+export type ShopStyle = {
+  /** « tabula » : panier, commande, fiches et cartes suivent la charte des sections. Absent : effet de verre d'origine. */
+  look?: "tabula";
+  /** Liens de l'en-tête ; absents : Accueil, Shop, Blog. */
+  menu?: { label: string; href: string }[];
+  header?: "flottant" | "plein" | "transparent";
+  announce?: string; announceHref?: string;
+  /** Annonce défilante : les messages sont séparés par « | ». */
+  announceMove?: boolean;
+  /** Panneau du panier ouvert à chaque ajout (actif par défaut). */
+  drawer?: boolean;
+  card?: CardStyle;
+  /** Deuxième photo du produit au survol. */
+  hover?: boolean;
+};
+/** « complet » : deux boutons d'achat. Les autres viennent de Tabula. */
+export type CardStyle = "complet" | "simple" | "card" | "overlay";
 
 export type Section =
   | { id: string; type: "hero"; enabled: boolean; eyebrow: string; title: string; text: string; ctaLabel: string; ctaHref: string; secondaryLabel: string; secondaryHref: string; productSlug: string }
@@ -16,7 +40,10 @@ export type Section =
   | { id: string; type: "featured"; enabled: boolean; title: string; text: string; productSlug: string }
   | { id: string; type: "imageText"; enabled: boolean; title: string; text: string; productSlug: string; ctaLabel: string; ctaHref: string; reverse: boolean }
   | { id: string; type: "richtext"; enabled: boolean; title: string; text: string }
-  | { id: string; type: "faq"; enabled: boolean; title: string; items: { q: string; a: string }[] };
+  | { id: string; type: "faq"; enabled: boolean; title: string; items: { q: string; a: string }[] }
+  | { id: string; type: "tabula"; enabled: boolean; block: string; name: string; tree: TNode }
+  /** Élément fonctionnel d'une page fixe (voir lib/templates). `bare` : sans son titre, quand une section en porte déjà un. */
+  | { id: string; type: "core"; enabled: boolean; part: string; bare?: boolean };
 
 export type SectionType = Section["type"];
 
@@ -103,6 +130,9 @@ export type Order = {
   deliveredAt?: string;
   /** Remise accordée (déduite du total). */
   discount?: number;
+  /** Nom de la promotion appliquée. */
+  promo?: string;
+  promotionId?: string;
   /** Partenaire de livraison et ce qu'il facture à la boutique (pas au client). */
   courier?: string;
   courierFee?: number;
@@ -121,7 +151,7 @@ export type Order = {
 
 export type Post = { slug: string; title: string; excerpt: string; category: string; publishedAt: string; minutes: number; bodyHtml: string; sources: { title: string; url: string }[]; productSlugs: string[] };
 
-export type Page = { slug: string; title: string; bodyHtml: string };
+export type Page = { slug: string; title: string; bodyHtml: string; sections: Section[] };
 
 /** Délais en minutes. */
 export type City = { id: string; name: string; fee: number; etaMin: number; etaMax: number; neighborhoods: string[] };

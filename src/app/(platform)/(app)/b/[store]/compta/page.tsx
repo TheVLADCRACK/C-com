@@ -10,7 +10,7 @@ export const metadata = { title: "Comptabilité" };
 const pick = ({ delivered, revenue, cogs, delivery, ads, charges, losses, withdraw, tax, net }: ReturnType<typeof pnl>) => ({ delivered, revenue, cogs, delivery, ads, charges, losses, withdraw, tax, net });
 
 export default async function Compta({ params, searchParams }: StoreParams & { searchParams: Promise<{ periode?: string }> }) {
-  const { store, base, orders, books } = await loadStore(params);
+  const { store, base, orders, books } = await loadStore(params, "compta");
   const p = readPeriod((await searchParams).periode);
   const r = pnl(orders, books, p.from, p.to);
   const months = monthly(orders, books, p.year);

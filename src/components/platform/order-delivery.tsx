@@ -3,10 +3,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { updateOrder } from "@/server/actions/manage";
 import { Icon } from "@/components/ui/icons";
-import { xaf } from "@/lib/format";
+import { xaf, todayDouala } from "@/lib/format";
 import type { Order } from "@/lib/types";
 
-type Props = { storeSlug: string; number: string; status: Order["status"]; courier?: string; fee?: number; discount?: number; deliveredAt?: string; couriers: string[]; reasons: string[]; subtotal: number; cost: number; whatsapp: string | null };
+type Props = { storeSlug: string; number: string; status: Order["status"]; courier?: string; fee?: number; discount?: number; deliveredAt?: string; couriers: string[]; reasons: string[]; subtotal: number; shipping: number; placedOn: string; cost: number; whatsapp: string | null };
 
 /**
  * Suivi d'une commande : confirmer, affecter le partenaire, saisir ce qu'il facture, marquer livrée ou annulée.
@@ -23,14 +23,14 @@ export function OrderDelivery(p: Props) {
   });
   const [courier, setCourier] = useState(p.courier ?? "");
   const [fee, setFee] = useState(p.fee ? String(p.fee) : "");
-  const [date, setDate] = useState((p.deliveredAt ?? new Date().toISOString()).slice(0, 10));
+  const [date, setDate] = useState((p.deliveredAt?.slice(0, 10) ?? todayDouala()));
   const [reason, setReason] = useState("");
   const [discount, setDiscount] = useState(p.discount ? String(p.discount) : "");
   const [err, setErr] = useState("");
-  const done = status === "completed" || status === "cancelled";
+  const done = status === "completed" || status === "cancelled" || status === "returned";
   const feeN = Number(fee.replace(/\s/g, "")) || 0;
-  const discN = Math.min(p.subtotal, Number(discount.replace(/\s/g, "")) || 0);
-  const total = p.subtotal - discN;
+  const discN = Math.min(p.subtotal + p.shipping, Number(discount.replace(/\s/g, "")) || 0);
+  const total = p.subtotal - discN + p.shipping;
   const margin = total - p.cost - feeN;
 
   const deliver = () => {
@@ -40,14 +40,20 @@ export function OrderDelivery(p: Props) {
   };
   const cancel = () => { if (!reason) return setErr("Choisissez le motif d'annulation."); run({ action: "cancel", reason }, "cancelled"); };
 
+  const giveBack = () => {
+    if (!reason) return setErr("Choisissez le motif du retour.");
+    if (confirm(`Enregistrer le retour de ${p.number} ? Le client est remboursé, le stock repris et la vente retirée du chiffre d'affaires.`)) run({ action: "return", reason }, "returned");
+  };
+
   return (
     <div className="nx-card nx-grid">
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {(["pending", "confirmed", "completed"] as const).map((s, i) => {
-          const reached = status !== "cancelled" && (s === "pending" || (s === "confirmed" ? status !== "pending" : status === "completed"));
+          const reached = status !== "cancelled" && (s === "pending" || (s === "confirmed" ? status !== "pending" : status === "completed" || status === "returned"));
           return <span key={s} className={`nx-pill ${reached ? (s === "completed" ? "ok" : "info") : "off"}`}>{i + 1}. {{ pending: "Reçue", confirmed: "Confirmée", completed: "Livrée" }[s]}</span>;
         })}
         {status === "cancelled" && <span className="nx-pill bad">Annulée</span>}
+        {status === "returned" && <span className="nx-pill bad">Retournée</span>}
       </div>
       {status === "pending" && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -64,19 +70,20 @@ export function OrderDelivery(p: Props) {
         <label className="nx-field"><span>Frais de livraison</span>
           <input className="nx-input mono" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} disabled={done} placeholder="Ex. 1500" />
         </label>
-        <label className="nx-field"><span>Date de livraison</span><input type="date" className="nx-input" value={date} onChange={(e) => setDate(e.target.value)} disabled={done} /></label>
+        <label className="nx-field"><span>Date de livraison</span><input type="date" className="nx-input" min={p.placedOn} max={todayDouala()} value={date} onChange={(e) => setDate(e.target.value)} disabled={done} /></label>
         <label className="nx-field"><span>Remise accordée</span>
           <input className="nx-input mono" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value)} disabled={done} placeholder="0" />
         </label>
-        <label className="nx-field"><span>Motif si annulée</span>
-          <select className="nx-select" value={reason} onChange={(e) => setReason(e.target.value)} disabled={done}><option value="">—</option>{p.reasons.map((r) => <option key={r}>{r}</option>)}</select>
+        <label className="nx-field"><span>Motif si annulée ou retournée</span>
+          <select className="nx-select" value={reason} onChange={(e) => setReason(e.target.value)} disabled={status === "cancelled" || status === "returned"}><option value="">—</option>{p.reasons.map((r) => <option key={r}>{r}</option>)}</select>
         </label>
       </div>
-      <dl className="nx-dl" style={{ gridTemplateColumns: "1fr auto" }}>
+      <dl className="nx-dl sum">
+        {p.shipping > 0 && <><dt>Livraison payée par le client</dt><dd className="mono">{xaf(p.shipping)}</dd></>}
         {discN > 0 && <><dt>Remise</dt><dd className="mono">− {xaf(discN)}</dd></>}
         <dt>Encaissé</dt><dd className="mono">{xaf(total)}</dd>
         <dt>Coût des produits</dt><dd className="mono">− {xaf(Math.round(p.cost))}</dd>
-        <dt>Livraison</dt><dd className="mono">− {xaf(feeN)}</dd>
+        <dt>Frais du livreur</dt><dd className="mono">− {xaf(feeN)}</dd>
         <dt><strong style={{ color: "var(--nx-ink)" }}>Marge sur la commande</strong></dt><dd className="mono"><strong style={{ color: margin >= 0 ? "var(--nx-green)" : "var(--nx-red)" }}>{xaf(Math.round(margin))}</strong></dd>
       </dl>
       {err && <small role="alert" style={{ color: "var(--nx-red)" }}>{err}</small>}
@@ -86,7 +93,10 @@ export function OrderDelivery(p: Props) {
           <button type="button" className="nx-btn danger" disabled={pending} onClick={cancel}>Annuler la commande</button>
         </div>
       ) : (
-        <small role="status" style={{ color: "var(--nx-muted)" }}>{status === "completed" ? `Livrée le ${date.split("-").reverse().join("/")}${courier ? ` par ${courier}` : ""}. Comptée dans le chiffre d'affaires et la comptabilité.` : "Commande annulée."}</small>
+        <>
+        <small role="status" style={{ color: "var(--nx-muted)" }}>{status === "completed" ? `Livrée le ${date.split("-").reverse().join("/")}${courier ? ` par ${courier}` : ""}. Comptée dans le chiffre d'affaires et la comptabilité.` : status === "returned" ? "Retournée et remboursée : stock repris, vente retirée du chiffre d'affaires. Produit abîmé ? Enregistrez une perte." : "Commande annulée."}</small>
+        {status === "completed" && <button type="button" className="nx-btn danger" style={{ justifySelf: "start" }} disabled={pending} onClick={giveBack}>Enregistrer un retour</button>}
+        </>
       )}
     </div>
   );

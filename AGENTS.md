@@ -1,11 +1,9 @@
-# Instructions pour les agents de développement
+<!-- BEGIN:nextjs-agent-rules -->
 
-Les règles du projet Energy Plus sont dans **[CLAUDE.md](CLAUDE.md)** (règles générales) et **[.claude/rules/](.claude/rules/)** (règles par domaine : sécurité, base de données, frontend, backend, SEO, tests). Lisez-les avant toute modification ; elles s'appliquent à tous les agents, quel que soit l'outil.
+## This is NOT the Next.js you know
 
-Rappels non négociables :
-- Phase actuelle : conception. Aucun développement sans validation écrite du propriétaire.
-- Aucun commit, push, pull request ni publication.
-- Aucune modification de service externe (Neon, KPay, Hostinger, DNS) sans autorisation explicite.
-- Aucun fichier original supprimé ou écrasé.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-Ce fichier ne duplique pas les règles, pour éviter les contradictions : en cas de doute, CLAUDE.md fait foi.
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

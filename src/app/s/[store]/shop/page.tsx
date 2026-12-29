@@ -3,25 +3,23 @@ import { NewsBand } from "@/components/store/band";
 import { Carousel } from "@/components/store/carousel";
 import { loadFront, type FrontParams } from "@/components/store/ctx";
 import { ProductCard } from "@/components/store/product-card";
+import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { getSoldBySku } from "@/server/repo";
 
 export const metadata = { title: "Shop" };
 
 const PER_PAGE = 9;
 const ICONS: Record<string, IconName> = { energie: "zap", maison: "store", beaute: "sparkle" };
 
-type SP = { categorie?: string; tri?: string; page?: string };
+type SP = { categorie?: string; tri?: string; page?: string } & Live;
 
 export default async function Shop({ params, searchParams }: FrontParams & { searchParams: Promise<SP> }) {
-  const { store, base, data } = await loadFront(params);
+  const ctx = await loadFront(params), { store, base, data } = ctx;
   const sp = await searchParams;
   const cat = data.categories.find((c) => c.path === sp.categorie);
-  const bySku = await getSoldBySku(store.id);
-  const sold = new Map(data.products.map((p) => [p.name, p.variants.reduce((n, v) => n + (bySku.get(v.sku) ?? 0), 0)]));
   let list = data.products.filter((p) => !cat || p.categoryPath === cat.path || p.categoryPath.startsWith(`${cat.path}/`));
   if (sp.tri === "promotions") list = list.filter((p) => p.variants.some((v) => v.compareAt));
-  if (sp.tri === "ventes") list = [...list].sort((a, b) => (sold.get(b.name) ?? 0) - (sold.get(a.name) ?? 0));
+  if (sp.tri === "ventes") list = [...list].sort((a, b) => data.best.indexOf(a.slug) - data.best.indexOf(b.slug));
   if (sp.tri === "nouveautes") list = [...list].reverse();
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
@@ -37,15 +35,15 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
     { key: "promotions", label: "En promotion", icon: "tag" },
   ];
   const nums = Array.from({ length: pages }, (_, i) => i + 1);
-  return (
+  const grid = (
     <>
-      <section className="sf-shophero" aria-hidden="true">
-        <div className="bg" style={{ backgroundImage: `url(${store.heroImage})` }} />
+      <section className="sf-shophero sf-ct" aria-hidden="true">
+        {store.heroImage && <div className="bg" style={{ backgroundImage: `url(${store.heroImage})` }} />}
         <div className="giant">Shop</div>
       </section>
       <div className="sf-wrap">
         <div className="sf-shopbar">
-          <h1 className="sf-t">{cat ? cat.name : "Tout ce qu'il vous faut"}</h1>
+          <h1 className="sf-t sf-ct">{cat ? cat.name : "Tout ce qu'il vous faut"}</h1>
           <form action={`${base}/recherche`} role="search">
             <Icon name="search" size={16} />
             <label className="sr-only" htmlFor="shop-q">Rechercher</label>
@@ -94,9 +92,14 @@ export default async function Shop({ params, searchParams }: FrontParams & { sea
             </nav>
           </div>
         </div>
-        <Carousel title="Nos recommandations">{data.products.map((p) => <ProductCard key={p.slug} p={p} />)}</Carousel>
-        <NewsBand storeName={store.name} />
       </div>
     </>
   );
+  const parts = {
+    page: grid,
+    recommandations: data.products.length ? <div className="sf-wrap"><Carousel title="Nos recommandations">{data.products.map((p) => <ProductCard key={p.slug} p={p} />)}</Carousel></div> : null,
+    inscription: <div className="sf-wrap"><NewsBand storeName={store.name} tagline={store.tagline.replace(/\.$/, "")} /></div>,
+  };
+  const name = cat?.name ?? "Boutique";
+  return <TemplatePage slug="_shop" {...ctx} data={{ ...data, tokens: { titre: name, categorie: name, chemin: cat?.path ?? "" } }} live={sp.apercu === "1"} parts={parts} />;
 }

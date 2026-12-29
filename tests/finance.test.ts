@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adsBetween, bankFee, type Books, campaignResults, daysOfStock, expandCharges, pnl, remittances, trackedLink, unitCost } from "../src/lib/finance";
+import { adsBetween, bankFee, type Books, campaignResults, daysOfStock, expandCharges, pnl, remittances, stockBook, trackedLink, unitCost } from "../src/lib/finance";
 import type { Order } from "../src/lib/types";
 
 const lot = { id: "L1", product: "Lampe", skus: ["LAMP"], date: "2026-01-01", quantity: 100, unitPrice: 500, supplier: "F", fees: { transport: 10000, customs: 20000, shipping: 0, packaging: 0, bank: 0, other: 0 } };
@@ -50,6 +50,21 @@ describe("finance", () => {
     expect([r.delivered, r.cancelled, r.placed]).toEqual([2, 1, 3]);
   });
 
+  it("réapprovisionnement plus cher : mois passé inchangé, lots vidés dans l'ordre, achats = coût des ventes + pertes + stock", () => {
+    const small = { ...lot, id: "L1", quantity: 5, unitPrice: 1000, fees: { ...lot.fees, transport: 0, customs: 0 } }, dear = { ...small, id: "L2", date: "2026-04-01", quantity: 10, unitPrice: 3000 };
+    const orders = [order("completed", "2026-03-02", 2, 0), order("completed", "2026-04-10", 3, 0)], one = { ...books, lots: [small] }, two = { ...books, lots: [dear, small] };
+    expect(pnl(orders, two, "2026-03-01", "2026-04-01")).toEqual(pnl(orders, one, "2026-03-01", "2026-04-01"));
+    const b = stockBook(orders, two), out = [...b.cost.values()].reduce((x, y) => x + y, 0);
+    expect(b.cost.get(orders[1]!.lines[0]!)).toBe(1 * 1000 + 2 * 3000); // 2 vendues et 2 perdues en mars : il restait 1 pièce à 1 000
+    expect([b.left.get("L1"), b.left.get("L2")]).toEqual([0, 8]);
+    expect(out + 8 * 3000).toBe(5 * 1000 + 10 * 3000);
+  });
+
+  it("commande retournée : ni vente ni coût, mais la course du livreur reste due", () => {
+    const r = pnl([{ ...order("completed", "2026-05-02", 2, 1500), status: "returned" }], books, "2026-05-01", "2026-06-01");
+    expect([r.revenue, r.cogs, r.delivery, r.net]).toEqual([0, 0, 1500, -1500]);
+  });
+
   it("répète une dépense mensuelle jusqu'à la date donnée, fin de mois gérée", () => {
     const list = expandCharges([{ id: "R", date: "2026-01-31", category: "Internet", description: "", amount: 3150, paymentMethod: "", includedInProductCost: false, monthly: true }], "2026-04-15");
     expect(list.map((c) => c.date)).toEqual(["2026-01-31", "2026-02-28", "2026-03-31"]);
@@ -82,5 +97,6 @@ describe("finance", () => {
     const orders = [order("completed", "2026-03-10", 2, 0), order("completed", "2026-03-20", 1, 0)]; // 3 ventes en 30 j
     expect(daysOfStock(orders, lot, 30, "2026-03-31")).toBe(300);
     expect(daysOfStock([], lot, 30, "2026-03-31")).toBeNull();
+    expect(daysOfStock(orders.map((o) => ({ ...o, deliveredAt: "2026-03-31T09:00:00+01:00" })), lot, 30, "2026-03-31"), "une vente livrée aujourd'hui compte").not.toBeNull();
   });
 });

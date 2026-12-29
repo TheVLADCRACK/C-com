@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { type Slip, slipPdf } from "@/lib/slip-pdf";
-import { orderInvoice, orderPaymentStatus } from "@/server/actions/shop";
+import { orderInvoice, orderPaymentStatus, retryPayment } from "@/server/actions/shop";
 import { track } from "./tracking";
 
 export const slipKey = (number: string) => `slip:${number}`;
@@ -20,11 +20,22 @@ function download(s: Slip) {
 
 /**
  * Bordereau proposé au téléchargement (jamais automatique) ; Purchase envoyé une seule fois.
- * Paiement en ligne : attend la confirmation du serveur (vérification KPay) avant de marquer « Payé ».
+ * Paiement en ligne : attend la confirmation du serveur (statut relu chez le prestataire) avant de marquer « Payé ».
  */
 export function SlipDownload({ storeSlug, number, token }: { storeSlug: string; number: string; token: string }) {
   const [slip, setSlip] = useState<Stored | null>(null);
   const [state, setState] = useState<"idle" | "waiting" | "failed" | "timeout">("idle");
+
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const retry = async () => {
+    setBusy(true);
+    const r = await retryPayment(storeSlug, number, token).catch(() => ({ error: "Connexion interrompue. Réessayez." }) as Awaited<ReturnType<typeof retryPayment>>);
+    if (r.url) return window.location.assign(r.url);
+    if (r.paid) return window.location.reload();
+    setBusy(false);
+    setNote(r.error ?? "");
+  };
 
   const finish = (s: Stored) => {
     try {
@@ -58,8 +69,10 @@ export function SlipDownload({ storeSlug, number, token }: { storeSlug: string; 
   return (
     <>
       {state === "waiting" && <p role="status" style={{ width: "100%", textAlign: "center", fontWeight: 600 }}>Vérification de votre paiement… Cette page se met à jour toute seule.</p>}
-      {state === "failed" && <p role="alert" style={{ width: "100%", textAlign: "center", fontWeight: 600, color: "var(--badge)" }}>Le paiement n'a pas abouti. Votre commande est gardée : nous vous appelons pour la régler à la livraison.</p>}
+      {state === "failed" && <p role="alert" style={{ width: "100%", textAlign: "center", fontWeight: 600, color: "var(--badge)" }}>Le paiement n'a pas abouti. Votre commande est gardée : réessayez, ou réglez à la livraison.</p>}
       {state === "timeout" && <p role="status" style={{ width: "100%", textAlign: "center" }}>Paiement pas encore confirmé. Si vous avez validé, il apparaîtra dans quelques minutes ; sinon nous vous appelons.</p>}
+      {(state === "failed" || state === "timeout") && token && <button type="button" className="sf-btn primary" disabled={busy} onClick={retry}><Icon name="lock" size={16} /> {busy ? "Ouverture…" : "Reprendre le paiement"}</button>}
+      {note && <p role="alert" className="sf-error" style={{ width: "100%", textAlign: "center" }}>{note}</p>}
       {slip.paid && <p role="status" style={{ width: "100%", textAlign: "center", fontWeight: 600, color: "var(--ok)" }}>Paiement reçu{slip.paymentLabel ? ` par ${slip.paymentLabel}` : ""} : rien à payer à la livraison.</p>}
       {state !== "waiting" && <button type="button" className="sf-btn gold" onClick={() => download(slip)}><Icon name="download" size={16} /> Télécharger le bordereau</button>}
       {slip.paid && slip.online && token && <button type="button" className="sf-btn outline" onClick={async () => { const inv = await orderInvoice(storeSlug, number, token).catch(() => null); if (inv) download({ ...inv, trackUrl: slip.trackUrl }); }}><Icon name="download" size={16} /> Télécharger la facture</button>}

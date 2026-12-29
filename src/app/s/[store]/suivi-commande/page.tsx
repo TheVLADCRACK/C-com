@@ -1,4 +1,6 @@
+import { ReviewForm } from "@/components/store/review-form";
 import { loadFront, type FrontParams } from "@/components/store/ctx";
+import { type Live, TemplatePage } from "@/components/store/site";
 import { clientIpHash, rateLimit } from "@/lib/security";
 import { findOrderForTracking } from "@/server/repo";
 import { dateTimeFr, normalizeCmPhone, xaf } from "@/lib/format";
@@ -13,8 +15,8 @@ const STEPS = [
   { key: "completed", label: "Livrée" },
 ];
 
-export default async function Tracking({ params, searchParams }: FrontParams & { searchParams: Promise<{ numero?: string; tel?: string }> }) {
-  const { store } = await loadFront(params);
+export default async function Tracking({ params, searchParams }: FrontParams & { searchParams: Promise<Live & { numero?: string; tel?: string }> }) {
+  const ctx = await loadFront(params), { store } = ctx;
   const sp = await searchParams;
   const number = (sp.numero ?? "").trim().toUpperCase();
   const phone = normalizeCmPhone(sp.tel ?? "");
@@ -22,13 +24,13 @@ export default async function Tracking({ params, searchParams }: FrontParams & {
   const limited = number && phone ? !(await rateLimit(`track:${await clientIpHash()}`, 20, 3600)) : false;
   const match = number && phone && !limited ? await findOrderForTracking(store.id, number, phone) : null;
   const idx = match ? STEPS.findIndex((s) => s.key === match.status) : -1;
-  return (
+  const page = (
     <div className="sf-page">
       <div className="sf-wrap" style={{ maxWidth: 760 }}>
-        <h1 className="sf-h">Suivi de commande</h1>
+        <h1 className="sf-h sf-ct">Suivi de commande</h1>
         <form className="sf-panel sf-glass" style={{ marginTop: 24 }}>
           <div className="sf-two">
-            <label className="sf-field"><span>Numéro de commande</span><input className="sf-input" name="numero" defaultValue={number} placeholder="EP-2026-000123" required /></label>
+            <label className="sf-field"><span>Numéro de commande</span><input className="sf-input" name="numero" defaultValue={number} required /></label>
             <label className="sf-field"><span>Téléphone utilisé</span><input className="sf-input" name="tel" inputMode="tel" defaultValue={sp.tel ?? ""} placeholder="6 90 00 00 00" required /></label>
           </div>
           <button className="sf-btn primary" type="submit">Voir ma commande</button>
@@ -38,7 +40,7 @@ export default async function Tracking({ params, searchParams }: FrontParams & {
         {match && (
           <section className="sf-panel sf-glass" style={{ marginTop: 16 }} aria-live="polite">
             <h2>Commande {match.number}</h2>
-            {match.status === "cancelled" ? (
+            {match.status === "returned" ? <p>Cette commande a été retournée et remboursée.</p> : match.status === "cancelled" ? (
               <p>Cette commande a été annulée. Contactez-nous si vous pensez qu'il s'agit d'une erreur.</p>
             ) : (
               <div className="sf-steps">{STEPS.map((s, i) => <span key={s.key} data-done={i <= idx}>{s.label}</span>)}</div>
@@ -46,12 +48,19 @@ export default async function Tracking({ params, searchParams }: FrontParams & {
             <div className="sf-sum">
               <span className="sf-muted">Passée le</span><span>{dateTimeFr(match.placed_at.toISOString())}</span>
               <span className="sf-muted">Livraison</span><span>{match.city}</span>
-              <span className="sf-muted">Paiement</span><span>{match.payment_status === "paid" ? "Payé" : "À régler à la livraison"}</span>
+              <span className="sf-muted">Paiement</span><span>{match.payment_status === "paid" ? "Payé" : match.payment_status === "refunded" ? "Remboursé" : match.status === "cancelled" ? "Rien à payer" : "À régler à la livraison"}</span>
               <span className="total">Total</span><span className="total sf-price">{xaf(match.total)}</span>
             </div>
+          </section>
+        )}
+        {match && match.to_review.length > 0 && (
+          <section className="sf-panel sf-glass" style={{ marginTop: 16 }}>
+            <h2>Donnez votre avis</h2>
+            {match.to_review.map((x) => <ReviewForm key={x.slug} storeSlug={store.slug} number={match.number} phone={phone!} product={x} />)}
           </section>
         )}
       </div>
     </div>
   );
+  return <TemplatePage slug="_suivi" {...ctx} live={sp.apercu === "1"} parts={{ page }} />;
 }

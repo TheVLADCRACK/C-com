@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { loadFront, type FrontParams } from "@/components/store/ctx";
+import { type Live, TemplatePage } from "@/components/store/site";
 import { Icon } from "@/components/ui/icons";
 import { dateFr } from "@/lib/format";
 
 export const metadata = { title: "Conseils et guides", description: "Guides pratiques : énergie, maison, soins. Des réponses vérifiées, sans promesse exagérée." };
 
-export default async function Blog({ params }: FrontParams) {
-  const { base, posts } = await loadFront(params);
+export default async function Blog({ params, searchParams }: FrontParams & { searchParams: Promise<Live> }) {
+  const ctx = await loadFront(params), { base, posts } = ctx;
   const [first, ...rest] = posts;
-  return (
+  const page = (
     <div className="sf-page">
       <div className="sf-wrap">
-        <div className="sf-pagehead"><div className="sf-eyebrow">Le blog</div><h1 className="sf-h" style={{ marginTop: 8 }}>Conseils et <em>guides</em></h1></div>
+        <div className="sf-pagehead sf-ct"><div className="sf-eyebrow">Le blog</div><h1 className="sf-h" style={{ marginTop: 8 }}>Conseils et <em>guides</em></h1></div>
         {first && (
           <Link href={`${base}/blog/${first.slug}`} className="sf-band sf-dark" style={{ marginTop: 28 }}>
             <div><span className="sf-eyebrow">{first.category}</span><h2 className="sf-h" style={{ marginTop: 10 }}>{first.title}</h2></div>
@@ -31,4 +32,5 @@ export default async function Blog({ params }: FrontParams) {
       </div>
     </div>
   );
+  return <TemplatePage slug="_blog" {...ctx} live={(await searchParams).apercu === "1"} parts={{ page }} />;
 }

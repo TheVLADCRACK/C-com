@@ -3,31 +3,30 @@ import { Dashboard } from "@/components/platform/dashboard";
 import { getMessages } from "@/server/repo";
 import { loadStore, type StoreParams } from "@/components/platform/store-ctx";
 import { Icon } from "@/components/ui/icons";
-import { daysOfStock, lotFor, remittances, stockLeft, unitCost } from "@/lib/finance";
+import { daysOfStock, remittances, stockBook, stockLeft } from "@/lib/finance";
 import { readPeriod } from "@/lib/period";
-import { xaf } from "@/lib/format";
+import { xaf, todayDouala } from "@/lib/format";
 
 export async function generateMetadata({ params }: StoreParams) {
-  return { title: (await loadStore(params)).store.name };
+  return { title: (await loadStore(params, "compta")).store.name };
 }
 
 export default async function StoreDashboard({ params, searchParams }: StoreParams & { searchParams: Promise<{ periode?: string }> }) {
-  const { store, base, orders, books } = await loadStore(params);
+  const { store, base, orders, books } = await loadStore(params, "compta");
   const messages = await getMessages(store);
   const period = readPeriod((await searchParams).periode);
   const inP = (d?: string) => !!d && d.slice(0, 10) >= period.from && d.slice(0, 10) < period.to;
   // Meilleurs produits de la période : quantités livrées, CA et marge (après coût de revient).
-  const sold = new Map<string, { qty: number; revenue: number; margin: number }>();
+  const book = stockBook(orders, books), sold = new Map<string, { qty: number; revenue: number; margin: number }>();
   for (const o of orders.filter((x) => x.status === "completed" && inP(x.deliveredAt ?? x.placedAt)))
     for (const l of o.lines) {
       const cur = sold.get(l.name) ?? { qty: 0, revenue: 0, margin: 0 };
-      const lot = lotFor(books, l.sku, l.name);
-      sold.set(l.name, { qty: cur.qty + l.quantity, revenue: cur.revenue + l.unitPrice * l.quantity, margin: cur.margin + (l.unitPrice - (lot ? unitCost(lot) : 0)) * l.quantity });
+      sold.set(l.name, { qty: cur.qty + l.quantity, revenue: cur.revenue + l.unitPrice * l.quantity, margin: cur.margin + l.unitPrice * l.quantity - (book.cost.get(l) ?? 0) });
     }
   const best = [...sold].sort((a, b) => b[1].revenue - a[1].revenue);
   const low = books.lowStock;
-  const today = new Date().toISOString().slice(0, 10);
-  const lowStock = books.lots.filter((l) => { const left = stockLeft(orders, books, l); const d = left > 0 ? daysOfStock(orders, l, left, today) : 0; return left <= low || (d !== null && d < 14); }).length;
+  const today = todayDouala();
+  const lowStock = [...new Map(books.lots.map((l) => [l.product, l])).values()].filter((l) => { const left = stockLeft(orders, books, l); const d = left > 0 ? daysOfStock(orders, l, left, today) : 0; return left <= low || (d !== null && d < 14); }).length;
   const toCollect = remittances(orders).reduce((s, r) => s + r.due, 0);
   const toConfirm = orders.filter((o) => o.status === "pending").length;
   const inDelivery = orders.filter((o) => ["confirmed", "processing", "packed"].includes(o.status)).length;

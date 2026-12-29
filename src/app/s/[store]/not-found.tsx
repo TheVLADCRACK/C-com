@@ -1,13 +1,12 @@
-export default function NotFound() {
-  return (
-    <div className="sf-page">
-      <div className="sf-wrap">
-        <div className="sf-empty sf-glass">
-          <h1 className="sf-h" style={{ fontSize: 64 }}>Introuvable</h1>
-          <p className="sf-muted">Cette page n'existe pas ou n'est plus disponible.</p>
-          <a href="./" className="sf-btn primary">Retour à l'accueil</a>
-        </div>
-      </div>
-    </div>
-  );
+import { hostStore } from "@/components/store/base";
+import { loadFront } from "@/components/store/ctx";
+import { NotFoundText } from "@/components/store/not-found-text";
+import { TemplatePage } from "@/components/store/site";
+import { frontStore } from "@/server/front";
+
+/** Next ne donne pas l'adresse demandée à cette page : la boutique est lue dans le nom d'hôte. */
+export default async function NotFound() {
+  const slug = await hostStore();
+  if (!slug || (await frontStore(slug))?.status !== "active") return <NotFoundText />;
+  return <TemplatePage slug="_introuvable" {...(await loadFront(Promise.resolve({ store: slug })))} live={false} parts={{ page: <NotFoundText home="/" /> }} />;
 }

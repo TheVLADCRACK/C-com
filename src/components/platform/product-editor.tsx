@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { storeHost } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
@@ -74,7 +75,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
     <>
       <div className="nx-head">
         <Link href={`${base}/produits`} className="nx-btn icon" aria-label="Retour aux produits"><Icon name="arrowLeft" size={16} /></Link>
-        <div><h1>{product?.name ?? "Nouveau produit"}</h1><p>{product ? `${storeSlug}.ecom.nerix.site/produits/${product.slug}` : "Brouillon"}</p></div>
+        <div><h1>{product?.name ?? "Nouveau produit"}</h1><p>{product ? `${storeHost(storeSlug)}/produits/${product.slug}` : "Brouillon"}</p></div>
         <div className="actions">
           {product && <a className="nx-btn" href={`/s/${storeSlug}/produits/${product.slug}`} target="_blank" rel="noopener"><Icon name="eye" size={16} /> Voir</a>}
           <button className="nx-btn dark" type="button" onClick={save} disabled={pending}><Icon name="check" size={16} /> {pending ? "Enregistrement…" : "Enregistrer"}</button>
@@ -93,7 +94,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
                   <option value="">Aucun (pas encore acheté)</option>
                   {stockItems.map((s) => <option key={s.product} value={s.product}>{s.product} · {s.left} en stock</option>)}
                 </select>
-                <small>{linked ? `Le stock de cette fiche est celui de « ${linked.product} » (${linked.left} restants), alimenté par les achats.` : <>Choisissez le produit acheté auquel cette fiche se rapporte. La liste vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-blue)" }}>achats</Link>.</>}</small>
+                <small>{linked ? `Le stock de cette fiche est celui de « ${linked.product} » (${linked.left} restants), alimenté par les achats.` : <>Choisissez le produit acheté auquel cette fiche se rapporte. La liste vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-accent)" }}>achats</Link>.</>}</small>
               </label>
             </div>
           </section>
@@ -137,7 +138,7 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
                     {vars.map((v, i) => (
                       <tr key={v.id || `n${i}`}>
                         <td><input className="nx-input" value={v.title} onChange={(e) => setVar(i, { title: e.target.value })} aria-label="Nom de la variante" /></td>
-                        <td><input className="nx-input mono" value={v.sku} onChange={(e) => setVar(i, { sku: e.target.value.toUpperCase() })} aria-label="SKU" placeholder="EP-XXX" /></td>
+                        <td><input className="nx-input mono" value={v.sku} onChange={(e) => setVar(i, { sku: e.target.value.toUpperCase() })} aria-label="SKU" placeholder="REF-01" /></td>
                         <td><input className="nx-input mono" inputMode="numeric" value={v.price} onChange={(e) => setVar(i, { price: e.target.value })} aria-label="Prix" /></td>
                         <td><input className="nx-input mono" inputMode="numeric" value={v.compareAt} onChange={(e) => setVar(i, { compareAt: e.target.value })} aria-label="Prix barré" placeholder="—" /></td>
                         <td className="right mono">{product && !product.soldOutWhenEmpty ? "Sans limite" : v.available}</td>
@@ -149,10 +150,10 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
               </div>
               <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: 12, fontSize: 14 }}>
                 <input type="checkbox" checked={soldOut} onChange={(e) => setSoldOut(e.target.checked)} style={{ marginTop: 3 }} />
-                <span><strong style={{ fontWeight: 500 }}>Marquer « Épuisé » quand le stock est à zéro</strong><br />
+                <span><strong>Marquer « Épuisé » quand le stock est à zéro</strong><br />
                   <small className="muted">{soldOut ? "Le produit ne se commande plus sans stock." : "Désactivé : le produit reste commandable même sans stock (précommande, réassort en route)."}</small></span>
               </label>
-              <p className="nx-alert" style={{ margin: 12 }}>Le stock vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-blue)" }}>achats</Link> : il baisse à chaque commande et à chaque perte. Le prix barré n'est affiché que s'il est réellement pratiqué.</p>
+              <p className="nx-alert" style={{ margin: 12 }}>Le stock vient des <Link href={`${base}/achats`} style={{ color: "var(--nx-accent)" }}>achats</Link> : il baisse à chaque commande et à chaque perte. Le prix barré n'est affiché que s'il est réellement pratiqué.</p>
             </div>
           </section>
         </div>
@@ -171,8 +172,8 @@ export function ProductEditor({ storeSlug, base, product, categories, stockItems
             <header><span className="nx-label">Référencement</span></header>
             <div className="nx-card nx-grid">
               <div style={{ border: "1px solid var(--nx-line)", borderRadius: 10, padding: 12 }}>
-                <div className="mono" style={{ fontSize: 12, color: "var(--nx-green)" }}>{storeSlug}.ecom.nerix.site › produits</div>
-                <div style={{ color: "#1a0dab", fontSize: 16, margin: "2px 0" }}>{seoTitle || name || "Titre de la page"}</div>
+                <div className="mono" style={{ fontSize: 12, color: "var(--nx-green)" }}>{storeHost(storeSlug)} › produits</div>
+                <div style={{ color: "var(--nx-ink)", fontSize: 16, margin: "2px 0" }}>{seoTitle || name || "Titre de la page"}</div>
                 <div style={{ color: "var(--nx-muted)", fontSize: 13 }}>{seoDesc || "Description affichée dans Google."}</div>
               </div>
               <label className="nx-field"><span>Titre</span><input className="nx-input" value={seoTitle} maxLength={70} onChange={(e) => setSeoTitle(e.target.value)} /></label>
