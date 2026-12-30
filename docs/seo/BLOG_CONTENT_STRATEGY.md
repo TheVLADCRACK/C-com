@@ -31,21 +31,21 @@ Partir des **problèmes réels des clients** (coupures de courant, autonomie, mo
 - Ton de conseil, pas de pression (« offre limitée » interdit dans un article).
 - Rédaction humaine ou relue par un humain : chaque brouillon est relu et validé par le propriétaire avant publication.
 
-## 5. Les 9 premiers brouillons
+## 5. Les 9 premiers articles
 
-| Produit | Article | Requête visée (hypothèse) | Fichier |
+| Produit | Article | Requête visée (hypothèse) | Adresse |
 |---|---|---|---|
-| Powerbank | Coupures de courant : comment garder son téléphone chargé | téléphone déchargé coupure de courant | [powerbank-magnetique/01-coupures-de-courant.md](../content/blog-drafts/powerbank-magnetique/01-coupures-de-courant.md) |
-| Powerbank | 10 000 mAh : combien de recharges pour votre téléphone ? | combien de recharge powerbank 10000mah | [02-capacite-reelle-mah.md](../content/blog-drafts/powerbank-magnetique/02-capacite-reelle-mah.md) |
-| Powerbank | Batterie magnétique : compatibilité, sécurité, voyage | batterie magnétique iPhone compatible | [03-compatibilite-securite.md](../content/blog-drafts/powerbank-magnetique/03-compatibilite-securite.md) |
-| MosqitoShot | Lampe anti-moustiques : ce qu'elle fait vraiment | lampe anti moustique efficace | [mosqitoshot/01-ce-que-fait-une-lampe.md](../content/blog-drafts/mosqitoshot/01-ce-que-fait-une-lampe.md) |
-| MosqitoShot | Paludisme : les gestes de protection recommandés à la maison | se protéger des moustiques la nuit | [02-proteger-la-maison.md](../content/blog-drafts/mosqitoshot/02-proteger-la-maison.md) |
-| MosqitoShot | Bien utiliser et entretenir sa lampe | comment utiliser lampe anti moustique | [03-utilisation-entretien.md](../content/blog-drafts/mosqitoshot/03-utilisation-entretien.md) |
-| Biodance | Pores dilatés : comprendre avant de choisir un soin | resserrer les pores du visage | [biodance-collagen-ampoule/01-pores-dilates.md](../content/blog-drafts/biodance-collagen-ampoule/01-pores-dilates.md) |
-| Biodance | Ce que contient l'ampoule Biodance au collagène | biodance collagen ampoule avis | [02-composition.md](../content/blog-drafts/biodance-collagen-ampoule/02-composition.md) |
-| Biodance | Routine simple sous climat chaud et humide | routine peau grasse climat chaud | [03-routine-climat-chaud.md](../content/blog-drafts/biodance-collagen-ampoule/03-routine-climat-chaud.md) |
+| Powerbank | Coupures de courant : comment garder son téléphone chargé | téléphone déchargé coupure de courant | `/blog/coupure-de-courant-garder-telephone-charge` |
+| Powerbank | 10 000 mAh : combien de recharges pour votre téléphone ? | combien de recharge powerbank 10000mah | `/blog/powerbank-10000-mah-combien-de-recharges` |
+| Powerbank | Batterie magnétique : compatibilité, sécurité, voyage | batterie magnétique iPhone compatible | `/blog/batterie-magnetique-compatibilite-securite` |
+| MosqitoShot | Lampe anti-moustiques : ce qu'elle fait vraiment | lampe anti moustique efficace | `/blog/lampe-anti-moustiques-ce-quelle-fait-vraiment` |
+| MosqitoShot | Paludisme : les gestes de protection recommandés à la maison | se protéger des moustiques la nuit | `/blog/paludisme-gestes-de-protection-maison` |
+| MosqitoShot | Bien utiliser et entretenir sa lampe | comment utiliser lampe anti moustique | `/blog/lampe-anti-moustiques-utilisation-entretien` |
+| Biodance | Pores dilatés : comprendre avant de choisir un soin | resserrer les pores du visage | `/blog/pores-dilates-comprendre-choisir-soin` |
+| Biodance | Ce que contient l'ampoule Biodance au collagène | biodance collagen ampoule avis | `/blog/biodance-ampoule-collagene-composition` |
+| Biodance | Routine simple sous climat chaud et humide | routine peau grasse climat chaud | `/blog/routine-soin-visage-climat-chaud-humide` |
 
-Statut de tous les brouillons : **à valider**. Les passages marqués `[À CONFIRMER]` attendent une donnée produit (référence, notice, emballage).
+Les neuf articles sont en ligne sur Energy Plus. Leur texte est dans la base et se modifie dans l'outil, page Articles.
 
 ## 6. Suite (après lancement)
 

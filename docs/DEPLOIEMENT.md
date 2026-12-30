@@ -48,5 +48,5 @@ Node.js 22.12 ou plus. Construction : `npm ci && npm run build`. Démarrage : `n
 ## Tests
 
 - `npm run typecheck`, `npm test`, `npm run build`, `npm audit`.
-- Recette dans le navigateur : `node scripts/dev-recette.mjs`, sur la branche Neon de test. Jamais sur la base réelle.
+- Recette dans le navigateur : `npm run dev` (`scripts/dev-recette.mjs`), sur la branche Neon de test. Jamais sur la base réelle.
 - Les prestataires de paiement ne sont jamais appelés par les tests. Un bug corrigé ajoute un test.

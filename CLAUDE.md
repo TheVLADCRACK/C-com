@@ -35,6 +35,6 @@ Plateforme multi-boutiques (type Shopify) réservée au propriétaire et à son 
 
 ## Commandes
 
-`npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run tabula` (recompile la bibliothèque) · `npm run db:migrate`
+`npm run dev` (base de test, sans clés de paiement) · `npm run build` · `npm run typecheck` · `npm test` · `npm run tabula` (recompile la bibliothèque) · `npm run db:migrate`
 
 En local, une boutique s'ouvre sur `http://localhost:3000/s/<boutique>` et l'outil sur `http://localhost:3000`.

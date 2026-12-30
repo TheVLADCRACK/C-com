@@ -46,19 +46,17 @@ Validation : Rich Results Test de Google et tests unitaires qui comparent le JSO
 
 ## 4. Sitemap et robots
 
-- `src/app/sitemap.ts` : produits actifs, catégories indexables, articles publiés, pages ; `lastModified` = `updated_at`. Découpage en plusieurs sitemaps au-delà de 10 000 URL (limite Google : 50 000).
-- `src/app/robots.ts` :
+- `src/app/s/[store]/plan-du-site.xml/route.ts` : accueil, boutique, blog, contact, produits actifs, articles et pages publiés. Découpage à prévoir au-delà de 10 000 URL (limite Google : 50 000).
+- `src/app/s/[store]/robots.txt/route.ts` (une boutique hors ligne interdit tout) :
   ```
   User-agent: *
-  Disallow: /admin
-  Disallow: /api/
   Disallow: /panier
   Disallow: /commande
   Disallow: /suivi-commande
   Disallow: /recherche
-  Sitemap: https://<domaine>/sitemap.xml
+  Sitemap: https://<domaine>/plan-du-site.xml
   ```
-  `robots.txt` n'est pas une protection : l'admin reste protégé par l'authentification.
+  `robots.txt` n'est pas une protection : l'outil reste protégé par l'authentification.
 
 ## 5. `.htaccess`
 

@@ -58,7 +58,7 @@ Stratégie détaillée dans [BLOG_CONTENT_STRATEGY.md](BLOG_CONTENT_STRATEGY.md)
 
 ## 9. Fichiers et techniques
 
-`robots.txt`, `sitemap.xml`, canonical, Open Graph, redirections, optimisation des images : voir [SEO_TECHNICAL_ARCHITECTURE.md](SEO_TECHNICAL_ARCHITECTURE.md).
+`robots.txt`, `plan-du-site.xml`, canonical, Open Graph, redirections, optimisation des images : voir [SEO_TECHNICAL_ARCHITECTURE.md](SEO_TECHNICAL_ARCHITECTURE.md).
 
 ## 10. Mesure
 

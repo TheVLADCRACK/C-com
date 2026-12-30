@@ -1,6 +1,6 @@
 # SasPay (rang 3)
 
-Sources : https://docs.saspay.me/llms-full.txt et https://docs.saspay.me/api-reference/openapi.json, relues le 23/12/2026. Déjà intégré dans Koeda (`apps/app/lib/saspay.ts`) ; détail complet : `docs/tools/saaspay/SKILL.md`.
+Sources : https://docs.saspay.me/llms-full.txt et https://docs.saspay.me/api-reference/openapi.json, relues le 23/12/2026. Déjà intégré dans Koeda (`apps/app/lib/saspay.ts`).
 
 - URL : `https://api.saspay.me/api/v1` (`sk_live_`), `https://sandbox-api.saspay.me/api/v1` (`sk_test_`). En-tête `Authorization: Bearer`. 300 requêtes par minute.
 - Page hébergée : `POST /checkout-sessions/` (montant en chaîne décimale, `customer_email` et `customer_name` obligatoires). Pas d'idempotence sur cette route ; une session ne débite rien tant qu'elle n'est pas payée. `return_url` ne sert qu'en cas de succès.

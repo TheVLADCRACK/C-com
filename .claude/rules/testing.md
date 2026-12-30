@@ -14,4 +14,4 @@ Référence : docs/DEPLOIEMENT.md.
 - Les prestataires de paiement (SebPay, SasPay, GeniusPay) ne sont jamais appelés en test. Leur sandbox sert seulement à la recette manuelle.
 - Chaque bug corrigé ajoute un test qui le reproduit.
 - Un test qui échoue n'est ni supprimé ni désactivé sans accord ; le rapport indique les résultats réels.
-- Données de test dans `tests/fixtures`, jamais de données personnelles réelles.
+- Données de test écrites dans les tests, jamais de données personnelles réelles.
