@@ -35,7 +35,7 @@ Fait le 29 décembre 2026 (`ccom`). Le nom figure dans `DATABASE_URL` **et** dan
 
 ## Hostinger
 
-Node.js 22 ou plus. Construction : `npm ci && npm run build`. Démarrage : `npm start`.
+Node.js 22.12 ou plus. Construction : `npm ci && npm run build`. Démarrage : `npm start`.
 
 ## Fonctionnement en continu
 
