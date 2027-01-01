@@ -14,12 +14,22 @@ import { track } from "./tracking";
 
 export function Gallery({ images }: { images: Product["images"] }) {
   const { t } = useStore(), [i, setI] = useState(0);
-  const cur = images[i];
-  const go = (d: number) => setI((k) => (k + d + images.length) % images.length);
+  const rail = useRef<HTMLDivElement>(null), thumbs = useRef<HTMLDivElement>(null);
+  // La position de défilement fait foi : doigt, flèches et miniatures passent tous par elle.
+  const show = (k: number) => { const el = rail.current; el?.scrollTo({ left: k * el.clientWidth }); };
+  const go = (d: number) => show((i + d + images.length) % images.length);
+  useEffect(() => {
+    const el = thumbs.current, b = el?.children[i] as HTMLElement | undefined;
+    if (el && b) el.scrollTo({ left: b.offsetLeft - (el.firstElementChild as HTMLElement).offsetLeft - (el.clientWidth - b.offsetWidth) / 2 });
+  }, [i]);
   return (
     <div className="sf-gallery">
       <div className="main sf-glass" style={{ position: "relative" }}>
-        {cur && <img src={cur.src} srcSet={cur.srcSet} sizes="(max-width: 960px) 92vw, 640px" alt={cur.alt} width={cur.width} height={cur.height} fetchPriority={i === 0 ? "high" : "auto"} />}
+        <div className="track" ref={rail} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+          {images.map((im, k) => (
+            <img key={k} src={im.src} srcSet={im.srcSet} sizes="(max-width: 960px) 92vw, 640px" alt={im.alt} width={im.width} height={im.height} loading={k ? "lazy" : "eager"} fetchPriority={k ? "auto" : "high"} draggable={false} />
+          ))}
+        </div>
         {images.length > 1 && (
           <div className="sf-arrows" style={{ position: "absolute", right: 14, bottom: 14 }}>
             <button onClick={() => go(-1)} aria-label={t("Photo précédente")}><Icon name="arrowLeft" size={16} /></button>
@@ -28,9 +38,9 @@ export function Gallery({ images }: { images: Product["images"] }) {
         )}
       </div>
       {images.length > 1 && (
-        <div className="thumbs" role="group" aria-label={t("Photos du produit")}>
+        <div className="thumbs" ref={thumbs} role="group" aria-label={t("Photos du produit")}>
           {images.map((im, k) => (
-            <button key={k} aria-current={k === i} aria-label={t("Photo {0} sur {1}", k + 1, images.length)} onClick={() => setI(k)}><img src={im.src} alt="" loading="lazy" /></button>
+            <button key={k} aria-current={k === i} aria-label={t("Photo {0} sur {1}", k + 1, images.length)} onClick={() => show(k)}><img src={im.src} alt="" loading="lazy" /></button>
           ))}
         </div>
       )}
