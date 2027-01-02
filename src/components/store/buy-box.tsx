@@ -48,13 +48,13 @@ export function Gallery({ images }: { images: Product["images"] }) {
   );
 }
 
-/** Bloc d'achat : prix, version, quantité, boutons réglés par la boutique, et barre fixe sur mobile quand les boutons sortent de l'écran. `shipNote` vient des villes desservies (frais et délais réels). */
+/** Bloc d'achat : prix, version, quantité, boutons réglés par la boutique, et barre fixe sur mobile tant que les boutons ne sont pas à l'écran (visible dès l'arrivée). `shipNote` vient des villes desservies (frais et délais réels). */
 export function BuyBox({ p, cities, shipNote }: { p: Product; cities: City[]; shipNote: string }) {
   const { base, storeSlug, add, t, money, buy: { cart, direct, quick, whatsapp } } = useStore();
   const router = useRouter();
   const [sku, setSku] = useState((p.variants.find((v) => v.available > 0) ?? p.variants[0]!).sku);
   const [qty, setQty] = useState(1);
-  const [stuck, setStuck] = useState(false);
+  const [stuck, setStuck] = useState(true);
   const ctas = useRef<HTMLDivElement>(null);
   const v = p.variants.find((x) => x.sku === sku)!;
   const max = Math.min(v.available, MAX_QTY);
@@ -65,7 +65,7 @@ export function BuyBox({ p, cities, shipNote }: { p: Product; cities: City[]; sh
   useEffect(() => {
     const el = ctas.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting && e!.boundingClientRect.top < 0));
+    const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting));
     io.observe(el);
     return () => io.disconnect();
   }, []);

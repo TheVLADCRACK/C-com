@@ -261,6 +261,16 @@
 .sf-specs th, .sf-specs td { text-align: left; padding: 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .sf-specs th { width: 42%; font-weight: 500; color: var(--muted); padding-right: 12px; }
 .sf-reviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.sf-versus { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: left; }
+.sf-versus :is(th, td) { padding: 16px clamp(12px, 2.4vw, 24px); vertical-align: top; border-bottom: 1px solid var(--line); }
+.sf-versus th { font-weight: 600; font-size: 17px; }
+.sf-versus :is(th, td):first-child { color: var(--muted); }
+.sf-versus :is(th, td):last-child { background: var(--night); color: var(--on-night); border-bottom-color: color-mix(in srgb, var(--on-night) 16%, transparent); }
+.sf-versus th:last-child { border-radius: 20px 20px 0 0; }
+.sf-versus tr:last-child td { border-bottom: 0; }
+.sf-versus tr:last-child td:last-child { border-radius: 0 0 20px 20px; }
+.sf-versus td span { display: flex; gap: 10px; align-items: flex-start; }
+.sf-versus svg { flex: none; margin-top: 2px; }
 .sf-faq { border-top: 1px solid var(--line); }
 .sf-faq details { border-bottom: 1px solid var(--line); }
 .sf-faq summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 2px; }
@@ -405,7 +415,7 @@
 /* En-têtes Tabula : pleine largeur, ou posé sur la première section quand elle est sombre ou en photo */
 .sf:is([data-header="plein"], [data-header="transparent"]) { --bar: 76px; }
 .sf:is([data-header="plein"], [data-header="transparent"]) .sf-header { padding-top: 0; background: var(--bg); }
-.sf:is([data-header="plein"], [data-header="transparent"]) .sf-header > .sf-wrap { width: 100%; padding-inline: clamp(1.25rem, 0.5rem + 2.4vw, 2.75rem); }
+.sf:is([data-header="plein"], [data-header="transparent"]) .sf-header > .sf-wrap { width: 100%; padding-inline: max(clamp(1.25rem, 0.5rem + 2.4vw, 2.75rem), calc((100% - 1240px) / 2)); }
 .sf:is([data-header="plein"], [data-header="transparent"]) .sf-nav { height: var(--bar); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .sf:is([data-header="plein"], [data-header="transparent"]) .sf-shophero { margin-top: 0; }
 .sf:is([data-header="plein"], [data-header="transparent"]) .sf-drawer { background: var(--bg); margin: 0 0 12px; }
@@ -428,6 +438,11 @@
 /* « Comme les sections » : panier, commande, fiches et cartes prennent la charte Tabula */
 .sf[data-look="tabula"] { --radius: var(--tb-r-lg); --glass: var(--tb-card); --glass-strong: var(--tb-card); --glass-line: var(--tb-line); --glass-shadow: none; --tile: var(--tb-surface); --line: var(--tb-line); --heading: var(--tb-font-heading); }
 .sf[data-look="tabula"]::before { background: var(--bg); }
+/* Haut de page : le titre et le bouton tiennent sans défiler, même sur un petit écran d'ordinateur. */
+.sf[data-look="tabula"] main > .tb:first-of-type > .tb-section:not(.tb-on-photo, .tb-bg-contrast) { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+.sf[data-look="tabula"] .sf-feature { padding-inline: 0; }
+/* Même bord gauche et droit que les sections Tabula (tb-container : 1240px). */
+.sf[data-look="tabula"] :is(main, .sf-footer) .sf-wrap { width: 100%; padding-inline: max(clamp(1.25rem, 0.5rem + 2.4vw, 2.75rem), calc((100% - 1240px) / 2)); }
 .sf[data-look="tabula"] :is(.sf-h, .sf-t, .sf-why h2, .sf-block h2, .sf-prose h2, .sf-post h3, .sf-buy h1) { font-family: var(--tb-font-heading); font-weight: var(--tb-h-weight); letter-spacing: var(--tb-h-ls-l); text-transform: var(--tb-h-case); line-height: var(--tb-h-lh-l); }
 .sf[data-look="tabula"] :is(.sf-logo) { font-family: var(--tb-font-heading); font-weight: var(--tb-h-weight-s); font-size: 19px; }
 .sf[data-look="tabula"] .sf-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }

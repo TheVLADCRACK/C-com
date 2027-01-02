@@ -77,6 +77,7 @@ export type ProductBlock =
   | { type: "benefits" | "safety"; items: string[]; hidden?: boolean }
   | { type: "text"; title: string; body: string; hidden?: boolean }
   | { type: "imageText"; title: string; body: string; image: string; reverse: boolean; hidden?: boolean }
+  | { type: "compare"; title: string; them: string; us: string; items: { them: string; us: string }[]; hidden?: boolean }
   | { type: "faq"; items: { q: string; a: string }[]; hidden?: boolean };
 
 /** Modèle de page produit d'une boutique : ordre et visibilité des sections, boutons d'achat, garanties affichées. */

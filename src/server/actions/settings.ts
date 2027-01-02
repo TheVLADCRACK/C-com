@@ -335,6 +335,7 @@ const Block = z.discriminatedUnion("type", [
   z.object({ type: z.enum(["benefits", "safety"]), items: z.array(line).min(1).max(12), hidden: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("text"), title: text(120), body: text(4000).min(1), hidden: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("imageText"), title: text(120), body: text(2000), image: z.string().max(500), reverse: z.boolean(), hidden: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal("compare"), title: text(120), them: text(60).min(1), us: text(60).min(1), items: z.array(z.object({ them: text(140).min(1), us: text(140).min(1) }).strict()).min(1).max(8), hidden: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("faq"), items: z.array(z.object({ q: text(200).min(1), a: text(1500).min(1) }).strict()).min(1).max(20), hidden: z.boolean().optional() }).strict(),
 ]);
 

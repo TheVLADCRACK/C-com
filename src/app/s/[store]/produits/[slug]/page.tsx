@@ -98,6 +98,14 @@ export default async function ProductPage({ params, searchParams }: P) {
               <div>{b.title && <h2>{b.title}</h2>}<p className="sf-muted" style={{ whiteSpace: "pre-line", marginTop: 12 }}>{b.body}</p></div>
             </div>
           </section>
+        ) : b.type === "compare" ? (
+          <section className="sf-block" key={i}>
+            {b.title && <h2>{b.title}</h2>}
+            <table className="sf-versus">
+              <thead><tr><th scope="col">{b.them}</th><th scope="col">{b.us}</th></tr></thead>
+              <tbody>{b.items.map((r) => <tr key={r.us}><td><span><Icon name="x" size={18} />{r.them}</span></td><td><span><Icon name="check" size={18} />{r.us}</span></td></tr>)}</tbody>
+            </table>
+          </section>
         ) : b.type === "safety" ? (
           <section className="sf-block" key={i}><h2>{t("Précautions")}</h2><ul className="sf-muted" style={{ paddingLeft: 18, display: "grid", gap: 6, maxWidth: "70ch" }}>{b.items.map((x) => <li key={x}>{x}</li>)}</ul></section>
         ) : null)}</> : null;

@@ -75,9 +75,10 @@ const NEW: Record<ProductBlock["type"], () => ProductBlock> = {
   safety: () => ({ type: "safety", items: [""] }),
   text: () => ({ type: "text", title: "", body: "" }),
   imageText: () => ({ type: "imageText", title: "", body: "", image: "", reverse: false }),
+  compare: () => ({ type: "compare", title: "", them: "", us: "", items: [{ them: "", us: "" }] }),
   faq: () => ({ type: "faq", items: [{ q: "", a: "" }] }),
 };
-const BLOCK_LABEL: Record<ProductBlock["type"], string> = { benefits: "Avantages", safety: "Précautions", text: "Texte", imageText: "Image + texte", faq: "Questions fréquentes" };
+const BLOCK_LABEL: Record<ProductBlock["type"], string> = { benefits: "Avantages", safety: "Précautions", text: "Texte", imageText: "Image + texte", compare: "Comparaison", faq: "Questions fréquentes" };
 
 /** Contenu de la page d'un produit : blocs ajoutés, modifiés, masqués, réordonnés. */
 export function ProductBlocksEditor({ storeSlug, productSlug, initial, images }: { storeSlug: string; productSlug: string; initial: ProductBlock[]; images: { src: string; alt: string }[] }) {
@@ -92,7 +93,7 @@ export function ProductBlocksEditor({ storeSlug, productSlug, initial, images }:
         </select>
       </header>
       <div className="nx-card nx-grid">
-        {blocks.length === 0 && <p className="muted">Aucun bloc. Ajoutez des avantages, un texte, une image avec texte ou une FAQ.</p>}
+        {blocks.length === 0 && <p className="muted">Aucun bloc. Ajoutez des avantages, un texte, une image avec texte, une comparaison ou une FAQ.</p>}
         {blocks.map((b, i) => (
           <fieldset key={i} className="nx-grid" style={{ border: "1px solid var(--nx-line)", borderRadius: 12, padding: 12, opacity: b.hidden ? 0.55 : 1 }}>
             <legend style={{ display: "flex", gap: 8, alignItems: "center", padding: "0 6px" }}>
@@ -116,6 +117,24 @@ export function ProductBlocksEditor({ storeSlug, productSlug, initial, images }:
                 <label className="nx-check" style={{ alignSelf: "end" }}><input type="checkbox" checked={b.reverse} onChange={(e) => set(i, { ...b, reverse: e.target.checked })} /> Image à droite</label>
               </div>
             )}
+            {b.type === "compare" && (
+              <>
+                <label className="nx-field"><span>Titre</span><input className="nx-input" value={b.title} maxLength={120} onChange={(e) => set(i, { ...b, title: e.target.value })} /></label>
+                <div className="nx-form-grid">
+                  <label className="nx-field"><span>Les autres (ex. « Spirale »)</span><input className="nx-input" value={b.them} maxLength={60} onChange={(e) => set(i, { ...b, them: e.target.value })} /></label>
+                  <label className="nx-field"><span>Votre produit</span><input className="nx-input" value={b.us} maxLength={60} onChange={(e) => set(i, { ...b, us: e.target.value })} /></label>
+                </div>
+                {b.items.map((r, k) => (
+                  <div key={k} className="nx-grid" style={{ gap: 6 }}>
+                    <div className="nx-form-grid">
+                      {(["them", "us"] as const).map((c) => <input key={c} className="nx-input" aria-label={`Ligne ${k + 1}, ${c === "them" ? "les autres" : "votre produit"}`} placeholder={c === "them" ? "Les autres" : "Votre produit"} value={r[c]} maxLength={140} onChange={(e) => set(i, { ...b, items: b.items.map((x, j) => (j === k ? { ...x, [c]: e.target.value } : x)) })} />)}
+                    </div>
+                    {b.items.length > 1 && <button type="button" className="nx-btn sm ghost" style={{ justifySelf: "start" }} onClick={() => set(i, { ...b, items: b.items.filter((_, j) => j !== k) })}>Retirer cette ligne</button>}
+                  </div>
+                ))}
+                {b.items.length < 8 && <button type="button" className="nx-btn sm" style={{ justifySelf: "start" }} onClick={() => set(i, { ...b, items: [...b.items, { them: "", us: "" }] })}><Icon name="plus" size={14} /> Ligne</button>}
+              </>
+            )}
             {b.type === "faq" && (
               <>
                 {b.items.map((f, k) => (
@@ -132,7 +151,7 @@ export function ProductBlocksEditor({ storeSlug, productSlug, initial, images }:
         ))}
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <button type="button" className="nx-btn dark" disabled={s.pending} onClick={() => s.run(() => saveProductBody(storeSlug, productSlug,
-            blocks.map((b) => (b.type === "benefits" || b.type === "safety" ? { ...b, items: b.items.map((x) => x.trim()).filter(Boolean) } : b.type === "faq" ? { ...b, items: b.items.filter((f) => f.q.trim() && f.a.trim()) } : b))))}>
+            blocks.map((b) => (b.type === "benefits" || b.type === "safety" ? { ...b, items: b.items.map((x) => x.trim()).filter(Boolean) } : b.type === "faq" ? { ...b, items: b.items.filter((f) => f.q.trim() && f.a.trim()) } : b.type === "compare" ? { ...b, items: b.items.filter((r) => r.them.trim() && r.us.trim()) } : b))))}>
             <Icon name="check" size={16} /> {s.pending ? "Enregistrement…" : "Enregistrer le contenu"}
           </button>
           <Msg msg={s.msg} />
