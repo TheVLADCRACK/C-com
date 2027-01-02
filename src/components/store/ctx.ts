@@ -36,7 +36,8 @@ const front = cache(async (slug: string) => {
   const data: SectionData = {
     products,
     best: [...products].sort((a, b) => sold(b) - sold(a)).map((p) => p.slug),
-    categories: deepT(catalog.categories, dict),
+    // Un rayon sans produit en vente n'est pas montré aux clients.
+    categories: deepT(catalog.categories.filter((c) => products.some((p) => p.categoryPath === c.path || p.categoryPath.startsWith(`${c.path}/`))), dict),
     posts: posts.map(({ slug: s, title, excerpt, category, minutes, productSlugs }) => ({ slug: s, title: t(title), excerpt: t(excerpt), category: t(category), minutes, image: products.find((p) => p.slug === productSlugs[0])?.images[0] ?? null })),
     heroImage: store.heroImage, promos: deepT(promos, dict), reviews, now, dict, cur,
   };
